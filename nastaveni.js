@@ -1,2 +1,1 @@
-// Po nasazení serveru sem vlož jeho veřejnou HTTPS adresu.
-const schoolServer = '';
+const schoolServer = 'https://pravopis-trida.pravopis-stepankova.workers.dev';
