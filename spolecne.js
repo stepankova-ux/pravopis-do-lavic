@@ -1,14 +1,37 @@
 const bankKey='pravopis-banka-v1';
-function readBank(){let base=localStorage.getItem(bankKey)||initialBank;if(!localStorage.getItem('pravopis-migrace-mezer')&&localStorage.getItem(bankKey)){base=base.split('\n').map(l=>l==='Lesníci označili zdravé strom{y}.'?'Lesníci označil{i|Shoda přísudku s podmětem} zdravé strom{y}.':l).join('\n');localStorage.setItem(bankKey,base);localStorage.setItem('pravopis-migrace-mezer','1')}const migrated=base.replace(/^bl\{ý\}štivý poklad$/gm,'bl{y}štivý poklad');return migrated.split('\n').includes(writingBank.split('\n')[0])?migrated:migrated+'\n'+writingBank}
+function readBank(){
+ const saved=localStorage.getItem(bankKey);
+ let base=saved;
+ if(!base){
+  const defaults=new Map(parseBank(initialBank).map(group=>[group.name,group]));
+  for(const group of parseBank(approvedBank))defaults.set(group.name,group);
+  base=serializeBank([...defaults.values()]);
+ }
+ if(saved&&!localStorage.getItem('pravopis-migrace-mezer')){
+  base=base.split('\n').map(line=>line==='Lesníci označili zdravé strom{y}.'?'Lesníci označil{i|Shoda přísudku s podmětem} zdravé strom{y}.':line).join('\n');
+  localStorage.setItem(bankKey,base);
+  localStorage.setItem('pravopis-migrace-mezer','1');
+ }
+ const migrated=base.replace(/^bl\{ý\}štivý poklad$/gm,'bl{y}štivý poklad');
+ return migrated.split('\n').includes(writingBank.split('\n')[0])?migrated:migrated+'\n'+writingBank;
+}
 function pieces(text){return text.split(/\{([^{}]+)\}/g)}
 function blank(text){return text.replace(/\{[^{}]+\}/g,'____')}
+function categoryKey(name){
+ if(name==='Vyjmenovaná a příbuzná slova po F')return 'I/í a y/ý po F';
+ return name.replace(/^I\/í a y\/ý po ([BLMPSVZ])$/,'Vyjmenovaná a příbuzná slova po $1');
+}
 function parseBank(source){
  const groups=new Map();
  let group;
  for(const raw of source.split(/\r?\n/)){
-  const line=raw.trim(); if(!line)continue;
+  const line=raw.trim().replace(/\{([^{}|]+)\|([^{}|]+)\}/g,(marked,answer,category)=>{
+   const name=category.trim(),key=categoryKey(name);
+   return name===key?marked:'{'+answer+'|'+key+'}';
+  });
+  if(!line)continue;
   if(line.startsWith('@')&&line.slice(1).trim()){
-   const name=line.slice(1).trim(); if(!groups.has(name))groups.set(name,{name,items:[]});
+   const name=categoryKey(line.slice(1).trim());if(!groups.has(name))groups.set(name,{name,items:[]});
    group=groups.get(name);continue;
   }
   const parts=pieces(line);
@@ -19,6 +42,9 @@ function parseBank(source){
  if(!result.length)throw Error('Chybí položky.');return result;
 }
 const caseCategory='Velká a malá písmena';
+function isCaseCategory(category){
+ return category===caseCategory||category===caseCategory+' s nápovědou';
+}
 function caseOptions(answer){
  if(answer.toLowerCase()==='ch')return ['Ch','ch'];
  return [answer.toUpperCase(),answer.toLowerCase()];
@@ -26,7 +52,7 @@ function caseOptions(answer){
 function decodeItem(source,category){
  const markedText=source.replace(/\{([Cc])(\|[^{}]+)?\}h/g,(marked,letter,tag)=>{
   const kind=tag?tag.slice(1).trim():category;
-  return kind===caseCategory?'{'+letter+'h'+(tag||'')+'}':marked;
+  return isCaseCategory(kind)?'{'+letter+'h'+(tag||'')+'}':marked;
  });
  const gapCategories=[];
  const text=markedText.replace(/\{([^{}]+)\}/g,(_,value)=>{
@@ -36,8 +62,46 @@ function decodeItem(source,category){
  });
  return {text,source,gapCategories,count:gapCategories.length};
 }
+const endingCategories=['Koncovky podstatných jmen: i/y/í/ý','Koncovky přídavných jmen: i/y/í/ý'];
+const categoryOrderKey='pravopis-poradi-jevu-v1';
+const categoryLabelsKey='pravopis-nazvy-jevu-v1';
+const defaultCategoryOrder=[
+ 'I / Y – slovní spojení',
+ ...['B','F','L','M','P','S','V','Z'].map(letter=>letter==='F'?'I/í a y/ý po F':'Vyjmenovaná a příbuzná slova po '+letter),
+ ...endingCategories,
+ 'Shoda přísudku s podmětem','Mě / mně','Bě/bje, vě/vje, pě, mě/mně',
+ 'S/Z na začátku slov','Ú/U/Ů',caseCategory,caseCategory+' s nápovědou',
+ 'Tvary slov – výběr','Celá slova a spojení – psaní',
+];
 function categoryNames(bank){
- return [...new Set([...bank.map(g=>g.name),...bank.flatMap(g=>g.items.flatMap(x=>x.gapCategories))])];
+ const available=new Set([...bank.map(g=>g.name),...bank.flatMap(g=>g.items.flatMap(x=>x.gapCategories))]);
+ let preferred=[];
+ try{
+  const saved=JSON.parse(localStorage.getItem(categoryOrderKey));
+  if(Array.isArray(saved))preferred=saved;
+ }catch{}
+ return [...new Set([...preferred,...defaultCategoryOrder,...available])].filter(name=>available.has(name));
+}
+function defaultCategoryLabel(name){
+ return name.replace(/^Vyjmenovaná a příbuzná slova po ([BLMPSVZ])$/,'I/í a y/ý po $1');
+}
+function readCategoryLabels(){
+ try{return new Map(JSON.parse(localStorage.getItem(categoryLabelsKey)||'[]'))}
+ catch{return new Map()}
+}
+function categoryLabel(name){
+ const key=categoryKey(name);
+ return readCategoryLabels().get(key)||defaultCategoryLabel(key);
+}
+function serializeBank(groups){
+ return groups.filter(group=>group.items.length).map(group=>['@'+group.name,...group.items.map(item=>item.source)].join('\n')).join('\n');
+}
+function newBankItems(existing,incoming){
+ const known=new Map(existing.map(group=>[group.name,new Set(group.items.map(item=>item.source))]));
+ return incoming.map(group=>({
+  name:group.name,
+  items:group.items.filter(item=>!known.get(group.name)?.has(item.source)),
+ })).filter(group=>group.items.length);
 }
 function sentenceKey(text){
  return text.replace(/[{}]/g,'').normalize('NFC').trim().replace(/\s+/g,' ').replace(/\.$/,'');
@@ -92,6 +156,13 @@ function projectedItems(bank,names){
  }
  return [...bySentence.values()].map(mergeSentenceRows);
 }
+function canCombineEndings(names){
+ return names.length===endingCategories.length&&endingCategories.every(name=>names.includes(name));
+}
+function exercisePool(bank,names,onlyCombined){
+ const rows=projectedItems(bank,names);
+ return onlyCombined?rows.filter(row=>row.count===2&&endingCategories.every(name=>row.gapCategories.includes(name))):rows;
+}
 function pickQuotas(rows,targets){
  const singles=new Map([...targets.keys()].map(k=>[k,[]])),mixed=[];
  for(const row of rows){
@@ -142,8 +213,7 @@ function editBankItem(category, original, replacement){
  parseBank('@Kontrola\n'+text);
  if(items.some(x=>x!==item&&x.source===text))throw Error('Stejné spojení už v této kategorii je.');
  item.source=text;
- const source=groups.map(g=>['@'+g.name,...g.items.map(x=>x.source)].join('\n')).join('\n');
- localStorage.setItem(bankKey,source);
+ localStorage.setItem(bankKey,serializeBank(groups));
 }
 function editorUI(host,afterSave){
  const editor=document.createElement('details');host.append(editor);
@@ -153,7 +223,7 @@ function editorUI(host,afterSave){
  const fold=s=>s.toLocaleLowerCase('cs').normalize('NFD').replace(/\p{M}/gu,'');
  const groups=parseBank(readBank());
  category.add(new Option('Všechny kategorie',''));
- const names=categoryNames(groups);for(const name of names)category.add(new Option(name,name));
+ const names=categoryNames(groups);for(const name of names)category.add(new Option(categoryLabel(name),name));
  const entries=groups.flatMap(g=>g.items.map(item=>({category:g.name,...item})));
  let page=0,selected=null;
  const types=get('.gap-types');
@@ -163,7 +233,7 @@ function editorUI(host,afterSave){
    if(i%2===0)return;
    const label=document.createElement('label');label.style.display='block';label.append(((i+1)/2)+'. mezera ('+answer+') ');
    const select=document.createElement('select');select.style.maxWidth='100%';
-   for(const name of names)select.add(new Option(name,name));
+   for(const name of names)select.add(new Option(categoryLabel(name),name));
    select.value=previous[(i-1)/2]||selected.category;label.append(select);types.append(label);
   });
  }
@@ -177,8 +247,8 @@ function editorUI(host,afterSave){
   get('.count').textContent=filtered.length?'Zobrazeno '+(start+1)+'–'+Math.min(start+size,filtered.length)+' z '+filtered.length:'Žádné odpovídající spojení.';
   for(const item of filtered.slice(start,start+size)){
    const row=document.createElement('button');row.type='button';row.style.cssText='display:block;width:100%;text-align:left;margin:3px 0;padding:5px 8px;white-space:normal';
-   row.textContent=item.text.replace(/[{}]/g,'');row.title=item.category;hits.append(row);
-   row.onclick=()=>{selected=item;line.value=item.text;form.hidden=false;gapSelectors(item.gapCategories);status.textContent=item.category;line.focus()};
+   row.textContent=item.text.replace(/[{}]/g,'');row.title=categoryLabel(item.category);hits.append(row);
+   row.onclick=()=>{selected=item;line.value=item.text;form.hidden=false;gapSelectors(item.gapCategories);status.textContent=categoryLabel(item.category);line.focus()};
   }
   prev.disabled=page===0;next.disabled=start+size>=filtered.length;get('.paging').hidden=filtered.length<=size;
  }
@@ -195,23 +265,99 @@ function editorUI(host,afterSave){
  render();
 }
 
-function importUI(host,afterSave=()=>location.reload()){
- editorUI(host,afterSave);
+function categoryOrderUI(host,afterSave){
  const details=document.createElement('details');host.append(details);
- details.innerHTML='<summary>Import a export úloh</summary><p>Vlož spojení oddělená čárkou nebo řádky. Každé ___ nahraď řešením ve složených závorkách, například ml{í}t. Soubor TXT může obsahovat více kategorií označených @.</p><label>Kategorie <input class="category" value="Vlastní spojení"></label><p><input type="file" accept=".txt"></p><textarea rows="5" aria-label="Text importu"></textarea><p><button class="prepare">Připravit náhled</button> <button class="save" disabled>Přidat do databáze</button> <button class="export">Export databáze TXT</button></p><pre style="white-space:pre-wrap"></pre>';
+ details.innerHTML='<summary>Pořadí a názvy pravopisných jevů</summary><p>Vyber jev a uprav jeho pořadí nebo zobrazovaný název. Nastavení se uloží v tomto prohlížeči.</p><select size="7" aria-label="Pořadí jevů" style="display:block;max-width:100%;margin-bottom:8px"></select><p><button type="button" class="up">Posunout výš</button> <button type="button" class="down">Posunout níž</button> <button type="button" class="reset">Obnovit výchozí pořadí</button></p><p><label>Zobrazovaný název <input type="text" maxlength="80"></label> <button type="button" class="rename">Uložit název</button> <button type="button" class="restore-name">Obnovit výchozí název</button></p><p role="status"></p>';
+ const select=details.querySelector('select'),nameInput=details.querySelector('input'),status=details.querySelector('[role=status]');
+ const [up,down,reset,rename,restoreName]=details.querySelectorAll('button');
+ function updateSelection(){
+  const index=select.selectedIndex;
+  up.disabled=index<=0;down.disabled=index<0||index>=select.options.length-1;
+  nameInput.disabled=rename.disabled=restoreName.disabled=index<0;
+  nameInput.value=index<0?'':categoryLabel(select.value);
+ }
+ function refresh(){
+  const selected=select.value;
+  select.replaceChildren(...categoryNames(parseBank(readBank())).map(name=>new Option(categoryLabel(name),name)));
+  select.value=selected;
+  if(select.selectedIndex<0&&select.options.length)select.selectedIndex=0;
+  updateSelection();
+ }
+ function move(offset){
+  const order=[...select.options].map(option=>option.value),index=select.selectedIndex,target=index+offset;
+  if(index<0||target<0||target>=order.length)return;
+  [order[index],order[target]]=[order[target],order[index]];
+  localStorage.setItem(categoryOrderKey,JSON.stringify(order));
+  refresh();afterSave();status.textContent='Pořadí uloženo.';
+  if(document.activeElement?.disabled)select.focus();
+ }
+ select.onchange=updateSelection;up.onclick=()=>move(-1);down.onclick=()=>move(1);
+ reset.onclick=()=>{
+  localStorage.removeItem(categoryOrderKey);
+  refresh();afterSave();status.textContent='Výchozí pořadí obnoveno.';
+ };
+ function saveLabel(label){
+  if(select.selectedIndex<0)return;
+  const name=select.value,labels=readCategoryLabels();
+  if(label===defaultCategoryLabel(name))labels.delete(name);
+  else labels.set(name,label);
+  localStorage.setItem(categoryLabelsKey,JSON.stringify([...labels]));
+  refresh();afterSave();status.textContent='Název uložen.';
+ }
+ rename.onclick=()=>{
+  const label=nameInput.value.trim();
+  if(!label){status.textContent='Zadej název jevu.';return}
+  const taken=[...select.options].some(option=>option.value!==select.value&&[option.text,defaultCategoryLabel(option.value)].some(other=>other.toLocaleLowerCase('cs')===label.toLocaleLowerCase('cs')));
+  if(taken){status.textContent='Tento název už používá jiný jev.';return}
+  saveLabel(label);
+ };
+ restoreName.onclick=()=>saveLabel(defaultCategoryLabel(select.value));
+ refresh();return refresh;
+}
+
+function importUI(host,afterSave){
+ const editorHost=document.createElement('div');host.append(editorHost);
+ function refreshEditor(){
+  const wasOpen=editorHost.querySelector('details')?.open;
+  editorHost.replaceChildren();
+  editorUI(editorHost,afterSave);
+  editorHost.querySelector('details').open=Boolean(wasOpen);
+ }
+ refreshEditor();
+ const refreshOrder=categoryOrderUI(host,()=>{refreshEditor();afterSave('preferences')});
+ const details=document.createElement('details');host.append(details);
+ details.innerHTML='<summary>Import a export úloh</summary><p>Vlož spojení oddělená čárkou nebo řádky. Každé ___ nahraď řešením ve složených závorkách, například ml{í}t. Soubor TXT může obsahovat více kategorií označených @.</p><label>Kategorie <input class="category" value="Vlastní spojení"></label><p><input type="file" accept=".txt"></p><textarea rows="5" aria-label="Text importu"></textarea><p><button class="bundled">Načíst schválené sady</button> <button class="prepare">Připravit náhled</button> <button class="save" disabled>Přidat do databáze</button> <button class="export">Export databáze TXT</button></p><div class="import-status" role="status"></div><details class="import-preview" hidden><summary>Zobrazit spojení k přidání</summary><pre style="white-space:pre-wrap;max-height:24rem;overflow:auto"></pre></details>';
  const get=s=>details.querySelector(s), area=get('textarea'),preview=get('pre'),save=get('.save');let pending='';
- function reset(){pending='';save.disabled=true;preview.textContent=''}
- details.addEventListener('input',reset);
- get('[type=file]').onchange=async e=>{if(e.target.files[0])area.value=await e.target.files[0].text();reset()};
- get('.prepare').onclick=()=>{reset();try{
- let raw=area.value.trim();if(!raw.startsWith('@'))raw='@'+get('.category').value.trim()+'\n'+raw.split(/,\s*|\n/).join('\n');
+ const status=get('.import-status'),previewDetails=get('.import-preview');
+ function reset(){pending='';save.disabled=true;status.textContent='';preview.textContent='';previewDetails.hidden=true;previewDetails.open=false}
+ area.oninput=get('.category').oninput=reset;
+ get('[type=file]').onchange=async e=>{reset();if(e.target.files[0])area.value=await e.target.files[0].text()};
+ function prepare(){
+ reset();try{
+ const previous=parseBank(readBank());
+ let raw=area.value.trim();if(!raw.startsWith('@'))raw='@'+get('.category').value.trim()+'\n'+(raw.includes('\n')?raw:raw.split(/,\s*/).join('\n'));
  if(raw.includes('___')){
- const known=new Map(parseBank(readBank()).flatMap(g=>g.items.map(x=>[blank(x.text).replace(/_+/g,'___'),x.source])));
+ const known=new Map(previous.flatMap(g=>g.items.map(x=>[blank(x.text).replace(/_+/g,'___'),x.source])));
  raw=raw.split('\n').map(l=>known.get(l.trim().replace(/_+/g,'___'))||l).join('\n');area.value=raw;
  if(raw.includes('___'))throw Error('U nových spojení doplň řešení místo ___, například {í}, a znovu otevři náhled.');
  }
- const groups=parseBank(raw);preview.textContent=groups.map(g=>g.name+' · '+capacityOf(g.items)+' doplnění\n'+g.items.map(x=>x.text.replace(/[{}]/g,'')).join('\n')).join('\n\n');pending=raw;save.disabled=false
- }catch(e){preview.textContent=e.message}};
- save.onclick=()=>{localStorage.setItem(bankKey,readBank()+'\n'+pending);location.reload()};
+ const incoming=parseBank(raw),additions=newBankItems(previous,incoming);
+ const count=groups=>groups.reduce((sum,group)=>sum+group.items.length,0);
+ const total=count(additions),repeated=count(incoming)-total;
+ status.textContent=total?('Nová spojení · '+total+(repeated?' · Již v databázi · '+repeated:'')):'Všechna tato spojení už jsou v databázi.';
+ if(!total)return;
+ preview.textContent=additions.map(g=>categoryLabel(g.name)+' · '+capacityOf(g.items)+' doplnění\n'+g.items.map(x=>x.text.replace(/[{}]/g,'')).join('\n')).join('\n\n');
+ previewDetails.hidden=false;pending=serializeBank(additions);save.disabled=false;
+ }catch(e){status.textContent=e.message}
+ }
+ get('.prepare').onclick=prepare;
+ get('.bundled').onclick=()=>{area.value=approvedBank;prepare()};
+ save.onclick=()=>{try{
+  if(!pending)return;
+  const base=readBank(),additions=newBankItems(parseBank(base),parseBank(pending));
+  if(additions.length)localStorage.setItem(bankKey,serializeBank(parseBank(base+'\n'+serializeBank(additions))));
+  reset();refreshEditor();refreshOrder();afterSave();
+  status.textContent=additions.length?'Spojení byla přidána do databáze.':'Všechna tato spojení už jsou v databázi.';
+ }catch(e){status.textContent=e.message}};
  get('.export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([readBank()],{type:'text/plain;charset=utf-8'}));a.download='Pravopis-banka.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 }

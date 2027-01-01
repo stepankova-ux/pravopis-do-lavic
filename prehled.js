@@ -12,17 +12,17 @@ function taskInfo(task,host){
  const date=value=>new Date(value).toLocaleDateString('cs-CZ');
  const due=task.due?date(task.due+'T12:00:00'):'bez termínu';
  elem('div',(task.created?'Zadáno '+date(task.created):'Datum zadání neuvedeno')+' · Odevzdat do: '+due,host).className='meta';
- const names=[...new Set(task.rows.flatMap(r=>r.gapCategories||[r.name]).filter(Boolean))];
- elem('div',(names.length?names.join(' · ')+' · ':'')+partsOf(task.rows).length+' doplnění',host).className='meta';
+ const names=taskTopics(task);
+ elem('div',(names.length?names.map(categoryLabel).join(' · ')+' · ':'')+taskCount(task)+' doplnění',host).className='meta';
 }
-function reportControl(host,row,title,currentGap){
+function reportControl(host,row,title,currentGap,attempt){
  const panel=elem('details','',host);panel.className='report-link';elem('summary','Nahlásit chybu',panel);
  const n=partsOf([row]).length;
  const gaps=dropdown(panel,'Místo',[['0','Celé spojení'],...Array.from({length:n},(_,i)=>[String(i+1),(i+1)+'. mezera'])],'0');
  panel.ontoggle=()=>{if(panel.open&&currentGap)gaps.value=String(currentGap())};
  const l=elem('label','Poznámka (nepovinná)',panel),note=elem('textarea','',l);note.maxLength=1000;
  const id=uid();btn('Odeslat hlášení',async()=>{
-  await api('report',{id,text:row.text,title,gap:Number(gaps.value),note:note.value.trim()});panel.replaceWith(document.createTextNode('Hlášení odesláno.'));
+  await api('report',{id,text:row.text,title,gap:Number(gaps.value),note:note.value.trim(),...attempt});panel.replaceWith(document.createTextNode('Hlášení odesláno.'));
  },panel);
 }
 function classErrors(results){
@@ -31,7 +31,8 @@ function classErrors(results){
   for(const row of r.rows){
    const missed=[];let cats=[];
    const text=visitGaps(row,(answer,pos,i)=>{
-    if(r.answers[n++]===answer)return answer;
+    const grade=r.grades?.[n],given=r.answers[n++];
+    if(grade?.skipped||(grade?.correct??given===answer))return answer;
     missed.push(pos);cats.push(row.gapCategories?.[i]||row.name||'Pravopis');return '{'+answer+'}';
    });
    if(!missed.length)continue;
@@ -41,9 +42,21 @@ function classErrors(results){
  }
  return [...items.values()].map(e=>({row:mergeSentenceRows(e.rows),count:e.people.size})).sort((a,b)=>b.count-a.count);
 }
-function composer(room,seed,pool,defaultTitle='Pravopisné cvičení'){
+function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
  clear();btn('Zpět na přehled',home,view);const s=section('Zadat úkol · '+roomLabel(room));
+ const savedTemplate=model.tasks.filter(task=>task.weekly&&task.template&&(task.room||'')===room)
+  .sort((a,b)=>b.created-a.created)[0];
+ const preset=copied?.weekly?copied:!seed?savedTemplate:null;
  const title=field('Název',s,defaultTitle),due=field('Odevzdat do',s,'','date');
+ const weekly=field('Týdenní úkol s odznakem',s,'','checkbox');
+ weekly.checked=Boolean(preset?.weekly||!seed);
+ const limit=field('Čas na pokus v minutách (0 = bez limitu)',s,(preset?.limit||0)/60,'number');
+ limit.min=0;limit.max=120;limit.step=1;
+ const template=field('Použít nastavení jako šablonu pro třídu',s,'','checkbox');
+ function flags(){
+  limit.parentElement.hidden=template.parentElement.hidden=!weekly.checked;
+ }
+ weekly.onchange=flags;flags();
  const rows=seed?seed.slice():null;let choose;
  if(rows){
   const list=elem('ol','',s);
@@ -54,13 +67,196 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení'){
     if(choices.length)btn('Vyměnit',()=>{rows[i]=mix(choices)[0];draw()},li)}
   })}
   draw();
- }else choose=picker(s);
+ }else choose=picker(s,preset?{topics:taskTopics(preset),total:taskCount(preset),combined:preset.combined}:null);
+ function plan(){
+  const sample=rows||choose();
+  const candidates=copied?.weekly?copied.pool:choose?choose.pool():[...sample,...projectedItems(groups,tyden.topicsOf(sample))];
+  return {sample,available:tyden.compatible(candidates,sample)};
+ }
+ const preview=elem('details','',s);preview.hidden=true;
+ elem('summary','Náhled pokusu',preview);const previewBody=elem('div','',preview);
+ btn('Ukázat náhled pokusu',()=>{
+  const {sample,available}=plan();
+  previewBody.replaceChildren();
+  if(weekly.checked){
+   const possibilities=tyden.poolSize(available,sample);
+   elem('p','Různé pokusy před prvním opakováním vět · nejméně '+possibilities,previewBody);
+  }
+  const list=elem('ol','',previewBody);
+  for(const row of sample)elem('li',row.text.replace(/\{[^{}]+\}/g,'__'),list);
+  preview.hidden=false;preview.open=true;
+ },s);
  const id=uid();
  btn('Zadat třídě',async()=>{
   if(!title.value.trim())throw Error('Vyplň název úkolu.');
-  await api('assign',{id,title:title.value.trim(),due:due.value,rows:rows||choose(),room});
+  if(weekly.checked&&!due.value)throw Error('U týdenního úkolu nastav termín.');
+  const {sample,available}=plan();
+  await api('assign',{id,title:title.value.trim(),due:due.value,rows:sample,room,weekly:weekly.checked,
+   limit:Number(limit.value)*60,pool:available,template:template.checked,combined:choose?.combined()||copied?.combined});
   activeTab='Přehled';activeRoom=room;activePupil='';await home();
  },s);
+}
+function pupilCodeImport(roster,room){
+ const panel=elem('details','',roster);elem('summary','Načíst kódy z offline generátoru',panel);
+ const file=field('Soubor s kódy',panel,'','file');file.accept='.json,application/json';
+ const preview=elem('p','',panel);preview.setAttribute('role','status');
+ let batch;
+ const save=btn('Přidat žáky a jejich kódy',async()=>{
+  if(!batch)return;
+  const data=await api('import-pupil-codes',{format:batch.format,pupils:batch.pupils,room});
+  if(!data.codeImport)throw Error('Import kódů vyžaduje novou verzi Cloudflare Workeru.');
+  await home();
+  msg.textContent='Přidáno: '+data.codeImport.added+' · Již v této třídě: '+data.codeImport.existing;
+ },panel);save.disabled=true;
+ file.onchange=async()=>{
+  const chosen=file.files[0];batch=null;save.disabled=true;preview.textContent='';
+  if(!chosen)return;
+  try{
+   if(chosen.size>100000)throw Error('Vyber menší soubor s kódy.');
+   const data=JSON.parse(await chosen.text());
+   if(chosen!==file.files[0])return;
+   if(data?.format!=='pravopis-kody-v1'||!Array.isArray(data.pupils)||!data.pupils.length||data.pupils.length>100)
+    throw Error('Vyber soubor s kódy vytvořený v offline generátoru.');
+   batch=data;save.disabled=false;
+   const source=typeof data.room==='string'&&data.room?' · Třída v souboru: '+data.room:'';
+   preview.textContent='Přidáš '+data.pupils.length+' kódů do třídy '+roomLabel(room)+source;
+  }catch(error){if(chosen===file.files[0])preview.textContent=error instanceof SyntaxError?'Soubor s kódy se nepodařilo přečíst.':error.message}
+ };
+}
+function classAdministration(top,pupils,rooms){
+ const room=field('Nová třída',top);
+ btn('Přidat třídu',async()=>{
+  const name=room.value.trim();
+  if(!name||rooms.includes(name))throw Error('Zadej nový název třídy.');
+  await api('class',{room:name});activeRoom=name;activePupil='';await home();
+ },top);
+ const bonus=section('Odznaky a klasifikace');
+ const threshold=model.thresholds.find(item=>item.room===activeRoom)?.amount||0;
+ const enabled=field('Bonusová jednička za odznaky',bonus,'','checkbox');enabled.checked=threshold>0;
+ const amount=field('Počet odznaků na jedničku',bonus,threshold||5,'number');amount.min=1;amount.max=50;
+ enabled.onchange=()=>{amount.disabled=!enabled.checked};enabled.onchange();
+ btn('Uložit pravidlo pro třídu',async()=>{
+  const value=Number(amount.value);
+  if(enabled.checked&&(!Number.isInteger(value)||value<1||value>50))throw Error('Počet odznaků musí být od 1 do 50.');
+  await api('threshold',{room:activeRoom,amount:enabled.checked?value:0});await home();
+ },bonus);
+ const roster=section('Žáci a osobní kódy');
+ const name=field('Zobrazené jméno',roster);name.placeholder='Eliška N.';
+ const singleId=uid();
+ btn('Vytvořit kód',async()=>{
+  await api('pupil',{id:singleId,name:name.value,room:activeRoom});await home();
+ },roster);
+ const bulk=elem('details','',roster);elem('summary','Vložit více žáků',bulk);
+ elem('p','Každého žáka napiš na vlastní řádek v podobě, v jaké se má jeho jméno zobrazovat.',bulk);
+ const names=elem('textarea','',bulk);names.rows=5;names.setAttribute('aria-label','Seznam žáků');
+ const batchId=uid();
+ btn('Vygenerovat kódy pro seznam',async()=>{
+  const entries=names.value.split(/\r\n?|\n/).map(line=>line.trim()).filter(Boolean).map(name=>({name}));
+  await api('pupils',{id:batchId,pupils:entries,room:activeRoom});await home();
+ },bulk);
+ pupilCodeImport(roster,activeRoom);
+ if(pupils.length)btn('Zkopírovat jména a kódy',async()=>{
+  const lines=pupils.map(pupil=>pupil.name+' — '+pupil.code).join('\n');
+  try{await navigator.clipboard.writeText(lines);msg.textContent='Seznam zkopírován.'}
+  catch{
+   let copy=roster.querySelector('.code-copy');
+   if(!copy){copy=elem('textarea','',roster);copy.className='code-copy';copy.setAttribute('aria-label','Jména a kódy ke zkopírování');copy.readOnly=true}
+   copy.value=lines;copy.focus();copy.select();
+  }
+ },roster);
+ for(const pupil of pupils){
+  const detail=elem('details','',roster);elem('summary',pupil.name,detail);
+  elem('p','Osobní kód: '+pupil.code,detail);
+  const rename=elem('details','',detail);elem('summary','Upravit zobrazené jméno',rename);
+  const displayed=field('Zobrazené jméno',rename,pupil.name);
+  btn('Uložit jméno',async()=>{await api('rename-pupil',{code:pupil.code,name:displayed.value});await home()},rename);
+  const target=dropdown(detail,'Přesunout do',rooms.map(r=>[r,roomLabel(r)]),activeRoom);
+  btn('Přesunout žáka',async()=>{await api('move',{code:pupil.code,room:target.value});await home()},detail);
+ }
+}
+function classGrades(pupils){
+ const threshold=model.thresholds.find(item=>item.room===activeRoom)?.amount||0;
+ const roomGrades=model.grades.filter(entry=>entry.room===activeRoom);
+ const grading=pupils.map(pupil=>({pupil,...tyden.gradeState(model.results.filter(row=>row.code===pupil.code),
+  roomGrades.filter(entry=>entry.code===pupil.code),threshold,activeRoom)}));
+ const pending=grading.filter(row=>row.available);
+ if(!threshold&&!roomGrades.length)return;
+ const box=section('Bonusové jedničky');
+ for(const {pupil,available} of pending){
+  const line=elem('div','',box);elem('strong',pupil.name+' · '+available+' k zapsání',line);
+  const id=uid();
+  btn('Označit jednu jako zapsanou',async()=>{
+   await api('record-grade',{id,room:activeRoom,code:pupil.code});await home();
+  },line);
+ }
+ if(!pending.length)elem('p','Teď nečeká žádná jednička k zapsání.',box);
+ if(roomGrades.length){
+  const past=elem('details','',box);elem('summary','Zapsané jedničky ('+roomGrades.length+')',past);
+  for(const entry of roomGrades.slice().reverse())elem('p',(model.pupils.find(p=>p.code===entry.code)?.name||'Žák')+' · '+new Date(entry.date).toLocaleDateString('cs-CZ'),past);
+ }
+}
+function correctionControl(host,report){
+ const task=model.tasks.find(item=>item.id===report.task&&item.weekly);
+ const row=task?.pool.find(item=>tyden.keyOf(item)===tyden.keyOf({text:report.text}));
+ if(!row)return;
+ const panel=elem('details','',host);elem('summary','Upravit hodnocení této věty',panel);
+ const gap=dropdown(panel,'Mezera',tyden.gapsOf(row).map((answer,index)=>[String(index),String(index+1)+' · '+answer]),
+  String(Math.max(0,(report.gap||1)-1)));
+ const accepted=field('Další správná odpověď',panel),skip=field('Mezeru vyřadit z hodnocení',panel,'','checkbox');
+ const status=elem('p','',panel),apply=btn('Potvrdit přepočet',async()=>{
+  if(pending){await api('correct',pending);await home()}
+ },panel);
+ let pending=null;apply.disabled=true;
+ function reset(){pending=null;apply.disabled=true;status.textContent=''}
+ gap.onchange=skip.onchange=accepted.oninput=reset;
+ btn('Zkontrolovat změnu',()=>{
+  const value=accepted.value.trim().normalize('NFC');
+  if(!skip.checked&&!value)throw Error('Zadej další správnou odpověď nebo vyřaď mezeru.');
+  const sentence=tyden.keyOf(row),index=Number(gap.value),edits=task.corrections?.[sentence]||{};
+  const adjusted={...task,corrections:{...task.corrections,[sentence]:{
+   ...edits,[index]:{skip:skip.checked,accepted:skip.checked?[]:[...(edits[index]?.accepted||[]),value]},
+  }}};
+  const changed=model.results.filter(result=>result.task===task.id).filter(result=>{
+   const updated=tyden.scored(adjusted,result);return updated.total!==result.total||updated.score!==result.score;
+  });
+  pending={task:task.id,sentence,gap:index,skip:skip.checked,accepted:value};apply.disabled=false;
+  status.textContent='Pokusy, u kterých se přepočte výsledek · '+changed.length;
+ },panel);
+}
+function weeklySummary(host,task,pupils){
+ const stats=tyden.taskSummary(task,model.results,pupils);
+ const panel=elem('details','',host);panel.className='weekly-summary';
+ elem('summary','Souhrn třídy k termínu',panel);
+ const percent=value=>value==null?'—':value+' %';
+ const tiles=elem('dl','',panel);tiles.className='summary-metrics';
+ for(const [label,value] of [
+  ['Odevzdali včas',stats.submitted+' / '+stats.pupils],['Získali odznak',stats.perfect],
+  ['Odznak až při opakování',stats.recovered],['První → nejlepší pokus',percent(stats.first)+' → '+percent(stats.best)],
+  ['Zlepšili se',stats.improved],
+ ]){
+  const tile=elem('div','',tiles);elem('dt',label,tile);elem('dd',String(value),tile);
+ }
+ if(stats.missing.length)elem('p','Bez včasného odevzdání · '+stats.missing.map(code=>model.pupils.find(p=>p.code===code)?.name||'Žák').join(', '),panel);
+ if(task.limit)elem('p','Žáci, kterým vypršel čas · '+stats.timedPeople+' · nevyplněné mezery v těchto pokusech · '+stats.timedEmpty,panel);
+ const troubled=stats.topics.filter(topic=>topic.wrong.size);
+ if(troubled.length){
+  elem('h4','Chyby podle jevů v prvním pokusu',panel);
+  for(const topic of troubled){
+   const detail=elem('details','',panel);elem('summary',categoryLabel(topic.name)+' · '+topic.wrong.size+' z '+topic.people.size+' žáků',detail);
+   for(const example of topic.examples){
+    const who=model.pupils.find(p=>p.code===example.code)?.name||'Žák';
+    elem('p',who+' · '+example.row.text.replace(/[{}]/g,'')+' · '+example.answer+' → '+example.expected,detail);
+   }
+  }
+  btn('Připravit krátké opakování',()=>{
+   const examples=troubled.flatMap(topic=>topic.examples).slice(0,20);
+   const practice=classErrors(examples.map(example=>({
+    code:example.code,rows:[example.row],
+    answers:tyden.gapsOf(example.row).map((answer,i)=>i===example.gap?example.answer:answer),
+   }))).map(entry=>entry.row);
+   composer(task.room,practice.slice(0,5),practice,'Opakování · '+task.title);
+  },panel);
+ }else elem('p','V prvních včas odevzdaných pokusech zatím nejsou zaznamenané chyby.',panel);
 }
 function dashboard(){
  const rooms=[...new Set(['',...(model.classes||[]),...model.pupils.map(p=>p.room||'')])];
@@ -78,7 +274,11 @@ function dashboard(){
  roomSelect.onchange=()=>{activeRoom=roomSelect.value;activePupil='';home()};
  if(activeTab==='Databáze'){
   const bank=section('Databáze úloh'),vis=section('Společná nabídka pro volný trénink'),panel=elem('div','',vis);
-  visibilityPanel(panel,model.bank);importUI(bank,()=>{groups=parseBank(readBank());visibilityPanel(panel,model.bank)});
+  let selection=visibilityPanel(panel,model.bank);
+  importUI(bank,change=>{
+   groups=parseBank(readBank());
+   selection=visibilityPanel(panel,model.bank,change==='preferences'?selection:undefined);
+  });
   if(editorSearch){const editor=bank.querySelector('details');editor.open=true;const search=editor.querySelector('[type=search]');search.value=editorSearch;search.oninput();editorSearch='';const hit=editor.querySelector('.hits button');if(hit)hit.click()}
   return;
  }
@@ -87,17 +287,12 @@ function dashboard(){
   for(const r of reports){const card=section(r.text.replace(/[{}]/g,''));const p=model.pupils.find(p=>p.code===r.code);
    elem('small',[p?.name,r.title,r.gap?r.gap+'. mezera':'Celé spojení'].filter(Boolean).join(' · '),card);
    if(r.note)elem('p',r.note,card);btn('Otevřít v editoru',()=>{activeTab='Databáze';editorSearch=r.text.replace(/[{}]/g,'');return home()},card);
+   correctionControl(card,r);
    btn('Označit jako vyřešené',async()=>{await api('resolve',{id:r.id});await home()},card);
   }return;
  }
  if(activeTab==='Správa třídy'){
-  const room=field('Nová třída',top);btn('Přidat třídu',async()=>{const name=room.value.trim();if(!name||rooms.includes(name))throw Error('Zadej nový název třídy.');await api('class',{room:name});activeRoom=name;activePupil='';await home()},top);
-  const roster=section('Žáci a osobní kódy'),person=field('Jméno nebo přezdívka',roster);btn('Vytvořit kód',async()=>{if(!person.value.trim())throw Error('Vyplň jméno.');await api('pupil',{name:person.value.trim(),room:activeRoom});await home()},roster);
-  for(const p of pupils){
-   const d=elem('details','',roster);elem('summary',p.name,d);elem('p','Osobní kód: '+p.code,d);
-   const target=dropdown(d,'Přesunout do',rooms.map(r=>[r,roomLabel(r)]),activeRoom);
-   btn('Přesunout žáka',async()=>{await api('move',{code:p.code,room:target.value});await home()},d);
-  }return;
+  classAdministration(top,pupils,rooms);return;
  }
  const filter=dropdown(top,'Žák',[['','Celá třída'],...pupils.map(p=>[p.code,p.name])],activePupil);
  filter.onchange=()=>{activePupil=filter.value;home()};
@@ -111,6 +306,7 @@ function dashboard(){
  }
  const roster=new Set(pupils.map(p=>p.code));
  const assigned=model.results.filter(r=>roster.has(r.code)&&tasks.some(t=>t.id===r.task));
+ classGrades(pupils);
  const summary=section('Zadané úkoly');summary.className='assignment-panel';
  const board=elem('div','',summary);board.className='assignments';
  if(tasks.length){const labels=elem('div','',board);labels.className='assignment-labels';labels.setAttribute('aria-hidden','true');
@@ -119,12 +315,18 @@ function dashboard(){
  for(const t of tasks){
   const item=elem('article','',board);item.className='assignment-row';
   const identity=elem('div','',item);identity.className='assignment-identity';elem('h3',t.title,identity);
-  const names=[...new Set(t.rows.flatMap(r=>r.gapCategories||[r.name]).filter(Boolean))];
-  elem('p',names.join(' · '),identity);
-  elem('small',[t.created?'Zadáno '+new Date(t.created).toLocaleDateString('cs-CZ'):'',partsOf(t.rows).length+' doplnění'].filter(Boolean).join(' · '),identity);
+  const names=taskTopics(t);
+  elem('p',names.map(categoryLabel).join(' · '),identity);
+  elem('small',[t.created?'Zadáno '+new Date(t.created).toLocaleDateString('cs-CZ'):'',taskCount(t)+' doplnění'].filter(Boolean).join(' · '),identity);
   const deadline=elem('div','',item);deadline.className='assignment-date';elem('small','Termín',deadline).className='mobile-caption';
   elem('span',t.due?new Date(t.due+'T12:00:00').toLocaleDateString('cs-CZ'):'Bez termínu',deadline);
-  const passed=assigned.filter(r=>r.task===t.id),codes=new Set(passed.map(r=>r.code));
+  const allAttempts=assigned.filter(r=>r.task===t.id);
+  const byPupil=new Map();
+  for(const result of allAttempts){
+   const earlier=byPupil.get(result.code);
+   if(!earlier||result.score/(result.total||1)>earlier.score/(earlier.total||1))byPupil.set(result.code,result);
+  }
+  const passed=[...byPupil.values()],codes=new Set(byPupil.keys());
   const pending=pupils.filter(p=>!codes.has(p.code));
   const total=passed.reduce((sum,r)=>sum+r.total,0),score=passed.reduce((sum,r)=>sum+r.score,0);
   const completion=elem('div','',item);completion.className='completion';
@@ -134,9 +336,17 @@ function dashboard(){
   const d=elem('details','',completion);const toggle=elem('summary',codes.size+' z '+pupils.length,d);toggle.setAttribute('aria-label','Odevzdalo '+codes.size+' z '+pupils.length);
   const meter=elem('progress','',completion);meter.max=pupils.length||1;meter.value=codes.size;meter.setAttribute('aria-label','Odevzdané úkoly');
   elem('p',pending.length?'Čekáme na: '+pending.map(p=>p.name).join(', '):'Všichni odevzdali.',d);
+  if(t.weekly){
+   const tools=elem('div','',item);tools.className='weekly-summary';
+   if(pastDue(t))weeklySummary(tools,t,pupils);
+   const candidates=tyden.compatible(projectedItems(groups,taskTopics(t)),t.rows);
+   const existing=new Set(t.pool.map(tyden.keyOf));
+   const extras=candidates.filter(row=>!existing.has(tyden.keyOf(row)));
+   if(extras.length)btn('Rozšířit balíček o '+extras.length+' vět',async()=>{await api('extend',{task:t.id,pool:extras});await home()},tools);
+  }
   const others=rooms.filter(r=>r!==activeRoom);
   if(others.length){const cp=elem('details','',item);cp.className='copy-task';elem('summary','Zadat také jiné třídě',cp);
-   const dest=dropdown(cp,'Třída',others.map(r=>[r,roomLabel(r)]),others[0]);btn('Připravit kopii',()=>composer(dest.value,t.rows,null,t.title),cp)}
+   const dest=dropdown(cp,'Třída',others.map(r=>[r,roomLabel(r)]),others[0]);btn('Připravit kopii',()=>composer(dest.value,t.rows,null,t.title,t),cp)}
  }
  const stats=classErrors(assigned),errors=section('Nejčastější chyby');errors.className='error-panel';
  if(!stats.length){elem('p',assigned.length?'V odevzdaných úkolech nejsou žádné chyby.':'Přehled chyb se zobrazí po prvním odevzdání úkolu.',errors);return}

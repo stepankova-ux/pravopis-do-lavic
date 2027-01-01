@@ -1,5 +1,7 @@
 <!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pravopis do lavic · Procvičování</title>
 <style>
+[hidden]{display:none!important}
+textarea[aria-label="Text importu"]{display:block;width:100%}
 *{box-sizing:border-box}body{margin:0;color:#203730;background:#f1f5ef;font:17px/1.55 system-ui,sans-serif}main{max-width:820px;margin:auto;padding:36px 16px}header{border-bottom:2px solid #296347;margin-bottom:20px}h1{font: bold clamp(32px,6vw,52px)/1.1 Georgia,serif;margin:12px 0 22px}h2{font-size:23px;margin:0 0 12px}section{border:1px solid #c5d3c7;background:white;padding:22px;border-radius:12px;margin:12px 0}button,input,select,textarea{font:inherit;border:1px solid #8da597;border-radius:6px;padding:7px;max-width:100%}button{background:#215c43;color:white;cursor:pointer;margin:4px}button:disabled{opacity:.55}input.letter{width:3.3em;padding:3px;text-align:center;background:#f8f6e8}li{margin:9px 0}label{display:inline-block;margin:4px}details{margin:12px 0}summary{cursor:pointer}textarea{width:100%}small{color:#4a6656}#msg{color:#95320e}output{display:block;font-weight:bold}ul{padding-left:22px}
 
 .practice-phrase{background:#f4f7ef;border-radius:12px;padding:clamp(16px,4vw,36px);font:600 clamp(28px,5vw,52px)/1.45 Georgia,serif;margin:16px 0;overflow-wrap:anywhere}
@@ -72,31 +74,146 @@ button:focus-visible{outline:3px solid #c28526;outline-offset:3px}
 :is(.login-view,.student-view) input,:is(.login-view,.student-view) select,.student-view textarea{background:white;border-color:#bac4d5;color:#252d44}
 :is(.login-view,.student-view) button:focus-visible,.student-view summary:focus-visible{outline:3px solid #b57918;outline-offset:3px}
 .student-view .student-logout{position:absolute;right:clamp(14px,3vw,40px);top:24px;padding:5px 8px;color:var(--muted);background:transparent;border-color:#c7cbd4;font-size:.81rem}
-.student-view .student-hero,.login-view section:first-child{background:var(--navy);color:white}
-.student-view .student-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.student-hero h2{margin:0}.student-name{color:#f3cc80;font-weight:650;overflow-wrap:anywhere}
-.student-view nav{gap:4px;margin:8px 0 14px}
-.student-view nav button{margin:0;background:transparent;color:#4f596e}
-.student-view nav button[aria-current=page]{background:#e1e6f4;color:#263c80}
+.login-view section:first-child{background:var(--navy);color:white}
+.student-view{
+ --student-ink:#183f38;
+ --student-muted:#4f655b;
+ --student-accent:#215e4d;
+ --student-line:#d8e3d8;
+ --student-mint:#e5f1e7;
+ --student-gold:#f7d384;
+ color:var(--student-ink);background:#f2f5ec;
+}
+.student-view main{max-width:1120px}
+.student-view header{border-color:var(--student-line)}
+.student-view #mode{color:var(--student-muted)}
+.student-view section{border-color:var(--student-line);border-radius:20px;box-shadow:0 3px 12px #19403408}
+.student-view button{background:var(--student-accent);border-radius:10px;min-height:44px}
+.student-view .student-logout{min-height:34px;color:var(--student-muted);border-color:#b9cbbf;background:#f8faf5}
+.student-view .student-tabs{
+ gap:4px;margin:14px 0 16px;padding:4px;border:1px solid var(--student-line);
+ border-radius:14px;background:#fff;box-shadow:0 1px 5px #19403408;
+}
+.student-view .student-tabs button{margin:0;background:transparent;color:var(--student-muted)}
+.student-view .student-tabs button:hover,.student-view .student-link:hover{background:#eef4eb}
+.student-view .student-tabs button[aria-current=page]{background:var(--student-mint);color:var(--student-ink)}
+.student-view .student-hero{
+ display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;
+ background:#163f38;color:#fff;border:0;padding:clamp(22px,4vw,40px);margin-top:0;
+}
+.student-hero::after{
+ content:"";position:absolute;z-index:-1;right:-110px;top:-180px;
+ width:420px;aspect-ratio:1;border:40px solid #6fae8a45;border-radius:50%;
+ box-shadow:0 0 0 32px #6fae8a20,inset 0 0 0 18px #98cbb024;pointer-events:none;
+}
+.student-view .student-hero h2{
+ font-size:clamp(30px,5vw,47px);letter-spacing:-.03em;margin:0 0 24px;
+}
+.student-name{order:-1;color:var(--student-gold);font-weight:650;margin:0 0 6px;overflow-wrap:anywhere}
+.student-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;max-width:650px}
+.student-stats div{
+ display:flex;flex-direction:column-reverse;justify-content:start;padding:12px clamp(8px,2.2vw,18px);
+ border:1px solid #8cc4a868;border-radius:13px;background:#26594b;
+}
+.student-stats dd{margin:0;font-size:clamp(21px,4vw,32px);font-weight:740;font-variant-numeric:tabular-nums}
+.student-stats dt{color:#edf6ec;font-size:clamp(.75rem,2.3vw,.89rem);line-height:1.28}
+.student-overview-grid{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:16px}
+.student-view .student-overview-grid section{margin:0}
+.student-overview-grid p,.badge-card p,.quick-practice p{color:var(--student-muted);margin:0 0 14px}
+.student-view .student-link,.student-view .exercise-exit{
+ background:transparent;color:var(--student-accent);border-color:var(--student-line);
+}
+.student-view .student-link{margin:8px 0 0}
+.student-view .exercise-exit{margin:0}
 .student-task{display:grid;grid-template-columns:1fr auto;gap:18px;border-top:1px solid var(--line);padding:16px 0;align-items:center}
-.student-task:last-child{padding-bottom:0}.student-task h3{margin:0}.student-task p{margin:4px 0}.student-task small,.student-empty{color:var(--muted)}
-.student-action{display:grid;gap:5px;text-align:right}.student-action strong{font-size:.86rem;color:#374774}.student-action button{margin:0}
-.past-task{padding:10px 0;border-top:1px solid var(--line);margin:0}.past-task>summary span{float:right;color:var(--blue);font-variant-numeric:tabular-nums}
-.student-view .exercise-panel>small{color:var(--muted)}
-.exercise-panel>progress{width:100%;height:6px;display:block;margin:8px 0 18px;accent-color:var(--blue)}
-.student-view .practice-phrase{background:#edf0f7;color:#233252;line-height:1.55;border-radius:12px}
+.student-task:last-child{padding-bottom:0}.student-task h3{margin:0}.student-task p{margin:4px 0;overflow-wrap:anywhere}
+.student-task small,.student-empty,.student-view small{color:var(--student-muted)}
+.student-task h3,.student-view .recent-results strong{overflow-wrap:anywhere}
+.student-action{display:grid;gap:5px;text-align:right}.student-action strong{font-size:.86rem;color:var(--student-ink)}.student-action button{margin:0}
+.past-task{padding:10px 0;border-top:1px solid var(--student-line);margin:0}
+.past-task>summary span{float:right;color:var(--student-accent);font-variant-numeric:tabular-nums}
+.badge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.student-album .badge-card{display:block;margin:0}
+.student-album .badge-card summary strong,.student-album .badge-card summary small{display:block;margin-top:6px}
+.student-album .badge-card p{margin-top:12px}
+.award-fox{display:inline-grid;place-items:center;background:#f7d384;border-radius:20px;width:62px;aspect-ratio:1;font-size:2rem;margin-bottom:8px}
+.bonus-progress{background:#edf4e9;border-radius:12px;padding:12px 14px;margin:12px 0}
+.bonus-progress progress{width:100%;accent-color:var(--student-accent);display:block;height:8px;margin-top:8px}
+.student-attempts,.attempt-ready{grid-column:1/-1}
+.attempt-ready{background:#edf4e9;border-radius:12px;padding:12px 14px}
+.attempt-ready>p{margin-top:0}
+.practice-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.practice-clock{background:#fff0c8;padding:3px 8px;border-radius:7px;font-weight:700;font-variant-numeric:tabular-nums}
+.practice-actions{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:12px;align-items:center;min-block-size:64px}
+.practice-choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:54px}
+.practice-choices button,.practice-choices label,.practice-next{margin:0}
+.student-view button.chosen-answer{opacity:1;background:#e4eedf;color:#18493a;border-color:#789886}
+.practice-feedback{min-block-size:1.55em;margin:8px 0}
+.answer-difference{display:block}
+.new-best{padding:.65rem;background:#edf4e9;border-radius:9px;font-weight:700}
+.weekly-summary{grid-column:1/-1}
+.summary-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.summary-metrics div{background:#eff2f8;padding:.6rem;border-radius:8px}
+.summary-metrics dt{font-size:.85rem;color:#414c65}
+.summary-metrics dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.badge-card{
+ min-width:0;padding:16px;border:1px solid var(--student-line);border-radius:15px;
+ background:#f7faf4;display:flex;flex-direction:column;
+}
+.badge-card.is-earned{background:#fdf7e7;border-color:#e4c378}
+.badge-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.badge-icon{
+ display:grid;place-items:center;flex:none;width:44px;aspect-ratio:1;border-radius:13px;
+ background:#e2eee5;color:#25594a;font-size:1.18rem;font-weight:760;
+}
+.is-earned .badge-icon,.badge-celebration .badge-icon{background:var(--student-gold);color:#553b13}
+.badge-earned{font-size:.78rem;color:#604819;background:#f7e6bd;border-radius:20px;padding:4px 9px;font-weight:650}
+.badge-card h3{font-size:1.07rem;margin:0 0 4px;line-height:1.25}
+.badge-card p{font-size:.88rem;margin-bottom:10px}
+.badge-card progress{width:100%;height:8px;margin-top:auto;accent-color:var(--student-accent)}
+.badge-card small{margin-top:5px;font-variant-numeric:tabular-nums}
+.student-goal .badge-card{padding:0;border:0;background:transparent}
+.student-goal .badge-card p{margin-bottom:8px}
+.student-goal .badge-card h3{font-size:1.2rem}
+.recent-results{list-style:none;padding:0;margin:0}
+.recent-results li{
+ display:flex;gap:12px;align-items:center;justify-content:space-between;
+ border-top:1px solid var(--student-line);padding:10px 0;margin:0;
+}
+.recent-results small{display:block}
+.recent-score{flex:none;padding:5px 10px;border-radius:8px;background:var(--student-mint);font-weight:700;font-variant-numeric:tabular-nums}
+.quick-practice{
+ display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+ background:var(--student-mint);padding:14px 16px;border-radius:12px;
+}
+.quick-practice p,.quick-practice button{margin:0}
+.student-view .exercise-panel>small{color:var(--student-muted)}
+.exercise-panel>progress{width:100%;height:8px;display:block;margin:8px 0 18px;accent-color:var(--student-accent)}
+.student-view .practice-phrase{background:#edf4e9;color:#173c34;line-height:1.55;border-radius:15px}
 .student-view .practice-choices button{min-width:76px;font-size:1.65rem;min-height:54px}
-.student-view .scoreline{padding:16px 20px;background:#26365a;border-radius:10px;color:white;font-size:clamp(18px,3vw,27px)}
+.student-view .scoreline{padding:16px 20px;background:#163f38;border-radius:12px;color:white;font-size:clamp(18px,3vw,27px)}
 .student-view .solutions,.mistake-list{padding:0;list-style:none}
-.student-view .solutions li,.mistake-list li{padding:10px 12px;border-bottom:1px solid #e1e5eb;margin:0}
+.student-view .solutions li,.mistake-list li{padding:10px 12px;border-bottom:1px solid var(--student-line);margin:0}
 .student-view .solutions .missed{background:#fff0ee;border-left:3px solid #b84748}
-.student-view .report-link{color:#56637b;font-size:.82rem}
+.student-view .report-link{color:var(--student-muted);font-size:.82rem}
+.badge-celebration{background:#fff5da;border:1px solid #e8c776;border-radius:14px;padding:14px 16px;margin:12px 0}
+.badge-celebration h3{margin:0 0 9px}
+.badge-celebration-list,.badge-celebration-list>div{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.badge-celebration-list{gap:14px}
+.badge-celebration .badge-icon{width:34px;font-size:.94rem;border-radius:10px}
 .login-view section:first-child button{background:#f3cc80;color:#252d44}
 @media(max-width:620px){
 :is(.login-view,.student-view) header{align-items:flex-start;flex-direction:column;gap:3px}
+.student-overview-grid{grid-template-columns:1fr}
+.badge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .student-view .student-task{grid-template-columns:1fr;gap:8px}
 .student-view .student-action{display:flex;align-items:center;justify-content:space-between}
-.student-view nav button{padding:9px 10px}.student-view header h1{padding-right:84px}
+.practice-actions{grid-template-columns:1fr;grid-template-rows:minmax(54px,auto) minmax(44px,auto);gap:8px}
+.practice-next{justify-self:end}
+.practice-feedback{min-block-size:3.1em}
+.student-view .student-tabs button{padding:8px 10px;font-size:.84rem}
+.student-view header h1{padding-right:84px}
 }
+@media(max-width:350px){.badge-grid{grid-template-columns:1fr}}
 </style><main><header><small id="mode"></small><h1>Pravopis do lavic</h1></header><div id="view"></div><p role="status" id="msg"></p></main>
-<script src="nastaveni.js"></script><script src="banka.js"></script><script src="spolecne.js"></script><script src="prehled.js"></script><script src="trida.js"></script></html>
+<script src="nastaveni.js"></script><script src="banka.js"></script><script src="spolecne.js"></script><script src="tyden.js"></script><script src="prehled.js"></script><script src="pokrok.js"></script><script src="trida.js"></script></html>
