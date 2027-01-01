@@ -104,7 +104,12 @@ globalThis.tyden = (() => {
   }
   return {...result,score,total,grades};
  }
- const eligible = result => result.weekly&&result.onTime&&result.total>0&&result.score===result.total;
+ const badgesEnabled = task => task?.badgesEnabled??Boolean(task?.weekly);
+ const eligible = result => Boolean(result.badgesEnabled??result.weekly)&&result.onTime===true&&result.total>0&&result.score===result.total;
+ function onTime(task,now){
+  const due=deadline(task?.due);
+  return due==null||now<due;
+ }
  function schoolBadges(results){
   const earned=new Map();
   for(const row of results){
@@ -120,10 +125,9 @@ globalThis.tyden = (() => {
  function taskSummary(task,results,pupils){
   const roster=new Set(task.roster||pupils.map(pupil=>pupil.code));
   const assigned=results.filter(result=>result.task===task.id&&roster.has(result.code));
-  const limit=deadline(task.due);
-  const onTime=assigned.filter(result=>task.weekly?result.onTime:!limit||result.date<limit);
+  const timely=assigned.filter(result=>result.onTime??onTime(task,result.date));
   const attempts=new Map();
-  for(const result of onTime.slice().sort((a,b)=>a.date-b.date)){
+  for(const result of timely.sort((a,b)=>a.date-b.date)){
    if(!attempts.has(result.code))attempts.set(result.code,[]);
    attempts.get(result.code).push(result);
   }
@@ -134,8 +138,8 @@ globalThis.tyden = (() => {
    const best=rows.reduce((a,b)=>(b.total?b.score/b.total:0)>(a.total?a.score/a.total:0)?b:a);
    firsts.push(first);bests.push(best);
    if(best!==first)improved++;
-   if(best.total&&best.score===best.total){
-    perfect++;if(first.score!==first.total)recovered++;
+   if(rows.some(eligible)){
+    perfect++;if(!eligible(first))recovered++;
    }
    let i=0;
    for(const row of first.rows){
@@ -154,7 +158,7 @@ globalThis.tyden = (() => {
    }
   }
   const average=rows=>rows.length?Math.round(100*rows.reduce((sum,row)=>sum+(row.total?row.score/row.total:0),0)/rows.length):null;
-  const timed=onTime.filter(row=>row.reason==='time');
+  const timed=timely.filter(row=>row.reason==='time');
   return {
    pupils:roster.size,submitted:attempts.size,perfect,recovered,improved,first:average(firsts),best:average(bests),
    missing:[...roster].filter(code=>!attempts.has(code)),
@@ -195,6 +199,12 @@ globalThis.tyden = (() => {
  function saveState(store,state){
   store.write(state.active?'w-active':'w',weeklyStateKey(state.code,state.task),state);
  }
+ function attemptCutoff(startedAt,due,timerEndsAt){
+  const late=startedAt>=due;
+  const cutoff=late?null:due;
+  const endsAt=cutoff==null?timerEndsAt:timerEndsAt==null?cutoff:Math.min(cutoff,timerEndsAt);
+  return {late,endsAt,stopReason:endsAt===cutoff?'deadline':'time'};
+ }
  function rememberWord(store,student,b,row,now,waiting){
   const index=Number(b.word);
   const word=wordTokens(row.text)[index]?.replace(/[{}]/g,'').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');
@@ -211,7 +221,7 @@ globalThis.tyden = (() => {
   const attempt=state.active,id=weeklyResultKey(state.code,attempt.id);
   const result={
    id:attempt.id,code:state.code,task:task.id,title:task.title,room:task.room,weekly:true,
-   onTime:!attempt.late,date,reason,rows:attempt.rows,answers:attempt.answers,
+   onTime:!attempt.late,badgesEnabled:badgesEnabled(task),date,reason,rows:attempt.rows,answers:attempt.answers,
   };
   store.write('r',id,result);
   state.active=null;saveState(store,state);
@@ -232,6 +242,7 @@ globalThis.tyden = (() => {
  function taskFor(store,student,id){
   const task=store.read('a:'+id);
   requireInput(task&&(task.room||'')===(student.room||''),'Úkol není určen této třídě.');
+  requireInput(!task.cancelled,'Tento úkol byl zrušen.');
   return task;
  }
  function historyFor(store,code){
@@ -360,10 +371,47 @@ globalThis.tyden = (() => {
    else if(b.pool)task.pool=compatible(assertRows(b.pool),rows);
    store.write('a','a:'+task.id,task);
   }
+  if(b.action==='edit-task'||b.action==='cancel-task'){
+   const task=store.read('a:'+b.task);
+   requireInput(task,'Úkol už není dostupný.');
+   if(b.action==='cancel-task'&&!task.cancelled){
+    task.cancelled=now;
+    for(const state of store.list('w-active').filter(entry=>entry.task===task.id)){
+     state.active=null;saveState(store,state);
+    }
+   }
+   if(b.action==='edit-task'){
+    requireInput(!task.cancelled,'Tento úkol byl zrušen.');
+    requireInput(typeof b.due==='string'&&(deadline(b.due)||!task.weekly&&!b.due),'Zadej platný termín odevzdání.');
+    requireInput(typeof b.badgesEnabled==='boolean','Vyber, zda se za úkol uděluje odznak.');
+    if(task.weekly&&task.due!==b.due){
+     const due=deadline(b.due);
+     for(const state of store.list('w-active').filter(entry=>entry.task===task.id)){
+      const active=state.active;
+      const startedAt=active.startedAt??(active.late?now:Math.min(now,deadline(task.due)-1));
+      const timerEndsAt=active.timerEndsAt??(active.timed?active.endsAt:null);
+      Object.assign(active,attemptCutoff(startedAt,due,timerEndsAt));
+      if(active.endsAt!=null&&active.endsAt<=now){
+       active.late=true;
+       complete(store,state,task,now,'deadline');
+      }else{
+       if(!active.late&&!task.roster.includes(state.code))task.roster.push(state.code);
+       saveState(store,state);
+      }
+     }
+    }
+    task.due=b.due;
+    task.badgesEnabled=b.badgesEnabled;
+   }
+   store.write('a','a:'+task.id,task);
+  }
   if(b.action==='extend'||b.action==='correct'){
    const task=store.read('a:'+b.task);
    requireInput(task?.weekly,'Týdenní úkol už není dostupný.');
-   if(b.action==='extend')task.pool=unique([...task.pool,...compatible(assertRows(b.pool),task.rows)]);
+   if(b.action==='extend'){
+    requireInput(!task.cancelled,'Tento úkol byl zrušen.');
+    task.pool=unique([...task.pool,...compatible(assertRows(b.pool),task.rows)]);
+   }
    else{
     const row=task.pool.find(entry=>keyOf(entry)===b.sentence),gap=Number(b.gap);
     requireInput(row&&Number.isInteger(gap)&&gap>=0&&gap<gapsOf(row).length,'Vyber konkrétní mezeru.');
@@ -407,6 +455,7 @@ globalThis.tyden = (() => {
    const selected=b.selected.slice().sort((a,b)=>a-b);
    const {score}=hledani.grade(task.text,task.faults,selected);
    const result={code,room,task:task.id,title:task.title,date:now,kind:task.kind,text:task.text,
+    onTime:onTime(task,now),badgesEnabled:badgesEnabled(task),
     faults:task.faults,selected,score,total:hledani.size,rows:[],answers:[]};
    store.write('r',id,result);return result;
   }
@@ -454,19 +503,19 @@ globalThis.tyden = (() => {
    requireInput(typeof b.text==='string'&&b.text.length<=3000,'Spojení není dostupné.');
    rememberWord(store,student,b,{text:b.text},now);return {};
   }
-  if(b.action==='start'||b.action==='answer'||b.action==='submit'){
+  if(['start','answer','submit','attempt-status'].includes(b.action)){
    const task=taskFor(store,student,b.task);
    requireInput(task.weekly,'Tento úkol nemá opakované pokusy.');
    const key=weeklyStateKey(code,task.id);
    const state=store.read(key)||{code,task:task.id,seen:{}};
    if(b.action==='start'){
     if(!state.active){
-     const due=deadline(task.due),late=now>=due,cutoff=late?null:due;
-     const time=task.limit?now+task.limit*1000:null;
-     const endsAt=cutoff==null?time:time==null?cutoff:Math.min(cutoff,time);
+     const timerEndsAt=task.limit?now+task.limit*1000:null;
+     const timing=attemptCutoff(now,deadline(task.due),timerEndsAt);
      const {rows,seen}=variant(task,state.seen);
-     state.seen=seen;state.active={id:codeId(),task:task.id,rows,answers:Array(count(rows)).fill(null),endsAt,timed:Boolean(task.limit),late,stopReason:endsAt===cutoff?'deadline':'time'};
-     if(!late&&!task.roster.includes(code)){task.roster.push(code);store.write('a','a:'+task.id,task)}
+     state.seen=seen;state.active={id:codeId(),task:task.id,rows,answers:Array(count(rows)).fill(null),
+      startedAt:now,timerEndsAt,timed:Boolean(task.limit),...timing};
+     if(!timing.late&&!task.roster.includes(code)){task.roster.push(code);store.write('a','a:'+task.id,task)}
      saveState(store,state);
     }
     return {attempt:publicAttempt(state.active,now)};
@@ -474,6 +523,7 @@ globalThis.tyden = (() => {
    const saved=store.read(weeklyResultKey(code,b.attempt));
    if(saved?.task===task.id)return {result:scored(task,saved)};
    requireInput(state.active&&state.active.id===b.attempt,'Pokus už je zavřený. Otevři týdenní úkol znovu.');
+   if(b.action==='attempt-status')return {attempt:publicAttempt(state.active,now)};
    if(b.action==='submit')return {result:complete(store,state,task,now,'submit')};
    const index=Number(b.index),value=String(b.value||'').trim().normalize('NFC');
    requireInput(Number.isInteger(index)&&index>=0&&index<state.active.answers.length&&value.length>0&&value.length<=150,'Zadej platnou odpověď.');
@@ -503,7 +553,9 @@ globalThis.tyden = (() => {
    const id='r:'+code+':'+(task?'task:'+task.id:'free:'+String(b.id).slice(0,50));
    let result=store.read(id);
    if(!result){
-    result={code,room,task:task?.id||'',title:task?.title||String(b.title||'Volný trénink').slice(0,150),date:now,rows,answers:b.answers,score:expected.filter((answer,i)=>answer===b.answers[i]).length,total:expected.length};
+    result={code,room,task:task?.id||'',title:task?.title||String(b.title||'Volný trénink').slice(0,150),date:now,
+     onTime:onTime(task,now),badgesEnabled:badgesEnabled(task),rows,answers:b.answers,
+     score:expected.filter((answer,i)=>answer===b.answers[i]).length,total:expected.length};
     store.write('r',id,result);
    }
    return result;
@@ -511,7 +563,7 @@ globalThis.tyden = (() => {
   const history=historyFor(store,code),entries=store.list('grade').filter(row=>row.code===code);
   const threshold=store.read('threshold:'+room)?.amount||0;
   const grade=gradeState(history,entries,threshold,room);
-  const tasks=store.list('a').filter(task=>(task.room||'')===room).map(task=>{
+  const tasks=store.list('a').filter(task=>!task.cancelled&&(task.room||'')===room).map(task=>{
    if(task.kind==='find-errors'){
     const {id,title,room,due,created,kind,text}=task;
     return {id,title,room,due,created,kind,text,total:hledani.size};
@@ -534,5 +586,5 @@ globalThis.tyden = (() => {
   closeExpired(store,now);
   return admin?adminAction(store,b,now):studentAction(store,b,student,now);
  }
- return {route,nextAlarm,closeExpired,keyOf,gapsOf,rowTopics,topicsOf,count,deadline,compatible,poolSize,variant,options,scored,eligible,schoolBadges,gradeState,taskSummary,pupilName,pupilLoginCode,wordTokens};
+ return {route,nextAlarm,closeExpired,keyOf,gapsOf,rowTopics,topicsOf,count,deadline,compatible,poolSize,variant,options,scored,badgesEnabled,eligible,schoolBadges,gradeState,taskSummary,pupilName,pupilLoginCode,wordTokens};
 })();

@@ -501,6 +501,11 @@ function detail(host,name,r){
  }
 }
 function studentResult(host,result,unlocked=false){
+ if(unlocked){
+  const celebration=elem('div','',host);celebration.className='badge-celebration';celebration.setAttribute('role','status');
+  badgeIcon(celebration);elem('h3',result.weekly?'Nový týdenní odznak':'Nový odznak',celebration);
+  elem('p',result.title,celebration);
+ }
  if(result.kind===hledani.kind){hledani.result(host,result);return}
  const incorrect=result.total-result.score;
  elem('p','Z '+result.total+' doplnění: '+result.score+' správně, '+incorrect+' špatně.',host).className='scoreline';
@@ -508,11 +513,6 @@ function studentResult(host,result,unlocked=false){
   if(result.reason==='time')elem('p','Čas vypršel. Vyplněné odpovědi se odevzdaly.',host);
   if(!result.onTime)elem('small','Procvičování po termínu',host);
  }else if(!result.task)elem('small','Počítá se první odpověď v každé mezeře.',host);
- if(unlocked){
-  const celebration=elem('div','',host);celebration.className='badge-celebration';celebration.setAttribute('role','status');
-  badgeIcon(celebration);elem('h3','Nový týdenní odznak',celebration);
-  elem('p',result.title,celebration);
- }
  const list=elem('ul','',host);list.className='solutions';
  let index=0;
  for(const [rowIndex,row] of result.rows.entries()){
@@ -537,7 +537,7 @@ function articleExercise(task){
  hledani.solve(panel,task.text,selected=>api('submit-article',{task:task.id,selected}),result=>{
   clear();
   const end=section('Výsledek');end.className='student-result';
-  hledani.result(end,result);
+  studentResult(end,result,tyden.eligible(result));
   btn('Zpět k úkolům',()=>{studentTab='Úkoly';return home()},end).focus();
  });
  panel.querySelector('h2').tabIndex=-1;panel.querySelector('h2').focus();
@@ -557,14 +557,18 @@ function exercise(rows,task,title,weekly){
  const phrase=elem('p','',panel);phrase.className='practice-phrase';
  const actions=elem('div','',panel);actions.className='practice-actions';
  const choices=elem('div','',actions);choices.className='practice-choices';
- const retry=btn('Zkusit odevzdat znovu',finish,actions);retry.hidden=true;
+ const retry=btn('Zkusit odevzdat znovu',()=>clockFailed?checkClock():finish(),actions);retry.hidden=true;
  const feedback=elem('p','',panel);feedback.className='practice-feedback';feedback.setAttribute('role','status');
  const reportBox=elem('div','',panel);
  const attempt=weekly?.id||uid(),answers=weekly?.answers.slice()||[];
  const rowGaps=rows.map(row=>partsOf([row]));
  let rowIndex=0,gap=0,offset=0,slots=[],busy=false,closed=false,waiting=false,ready=false,report,wordPanel;
  const skippedRows=new Set();
- let timeDiff=weekly?weekly.now-Date.now():0;
+ let timeDiff=weekly?weekly.now-Date.now():0,clockFailed=false;
+ function syncClock(snapshot){
+  weekly.endsAt=snapshot.endsAt;
+  timeDiff=snapshot.now-Date.now();
+ }
  const connected=()=>panel.isConnected&&!closed;
  function savedCount(){
   const blank=answers.indexOf(null);return blank===-1?answers.length:blank;
@@ -683,9 +687,9 @@ function exercise(rows,task,title,weekly){
     const response=await api('word-note',{task,attempt,row:rowIndex,text:original.text,word:Number(select.value),canReplace});
     if(!connected())return;
     let replaced=response.changed;
-    if(weekly&&response.attempt&&replaced){
-     rows=response.attempt.rows;
-     timeDiff=response.attempt.now-Date.now();
+    if(weekly&&response.attempt){
+     syncClock(response.attempt);
+     if(replaced)rows=response.attempt.rows;
     }else if(response.row)rows[rowIndex]=response.row;
     else if(!task&&canReplace){
      const used=new Set([...rows.map(tyden.keyOf),...skippedRows]);
@@ -715,7 +719,7 @@ function exercise(rows,task,title,weekly){
     if(!connected())return;
     if(response.result){showResult(response.result);return}
     const saved=response.attempt;
-    timeDiff=saved.now-Date.now();
+    syncClock(saved);
     answers.splice(0,answers.length,...saved.answers);
     const length=savedCount();
     if(length!==requestIndex+1){
@@ -734,14 +738,28 @@ function exercise(rows,task,title,weekly){
   feedback.textContent=task?'Odpověď zaznamenána.':'✓ Správně.';
   gap++;pauseAfterAnswer();drawControls();
  }
- async function updateClock(){
+ async function checkClock(){
+  if(busy||!connected())return;
+  busy=true;
+  try{
+   const response=await api('attempt-status',{task,attempt});
+   if(!connected())return;
+   if(response.result){showResult(response.result);return}
+   syncClock(response.attempt);
+   if(clockFailed){clockFailed=false;retry.hidden=true;retry.textContent='Zkusit odevzdat znovu';msg.textContent=''}
+  }catch(error){
+   if(connected()){msg.textContent=error.message;clockFailed=true;retry.textContent='Zkontrolovat čas znovu';retry.hidden=false}
+  }finally{busy=false}
+ }
+ function updateClock(){
+  if(weekly.endsAt==null)return;
   const remaining=Math.max(0,Math.ceil((weekly.endsAt-Date.now()-timeDiff)/1000));
   clock.textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
-  if(!remaining&&retry.hidden)await finish();
+  if(!remaining&&retry.hidden)void checkClock();
  }
  if(gap===rowGaps[rowIndex].length)pauseAfterAnswer();
  showRow();
- if(weekly?.endsAt!=null){
+ if(weekly){
   exerciseTimer=setInterval(updateClock,1000);updateClock();
  }
 }

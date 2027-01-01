@@ -69,7 +69,7 @@ function taskActions(panel){
 }
 function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
  const s=taskPanel(room,'Doplňování',seed?null:()=>taskTypeChooser(room));
- const savedTemplate=model.tasks.filter(task=>task.weekly&&task.template&&(task.room||'')===room)
+ const savedTemplate=model.tasks.filter(task=>!task.cancelled&&task.weekly&&task.template&&(task.room||'')===room)
   .sort((a,b)=>b.created-a.created)[0];
  const preset=copied?.weekly?copied:!seed?savedTemplate:null;
  const basics=taskGroup(s,'Základní údaje');
@@ -377,7 +377,7 @@ function previewClass(room){
  clear();
  btn('Zpět do nastavení třídy',()=>showClassSettings(room),view);
  const tasks=section('Náhled pro žáka · '+roomLabel(room));
- const available=model.tasks.filter(task=>(task.room||'')===room);
+ const available=model.tasks.filter(task=>!task.cancelled&&(task.room||'')===room);
  if(!available.length)elem('p','Třída teď nemá zadaný úkol.',tasks);
  for(const task of available){
   const row=elem('article','',tasks);elem('h3',task.title,row);
@@ -710,7 +710,7 @@ function teacherSummary(rooms){
   ['Zpřístupněná pro volný trénink',projectedItems(published,categoryNames(published)).length]]);
  btn('Otevřít Databázi',()=>openSpelling('Databáze'),bank);
  const next=section('Nejbližší termíny');
- const upcoming=model.tasks.filter(task=>task.due&&!pastDue(task)&&rooms.includes(task.room||''))
+ const upcoming=model.tasks.filter(task=>!task.cancelled&&task.due&&!pastDue(task)&&rooms.includes(task.room||''))
   .sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);
  if(!upcoming.length)elem('p','Žádný úkol s blížícím se termínem.',next);
  for(const task of upcoming){
@@ -726,6 +726,40 @@ function generatorLink(host){
  const generator=elem('a','Generátor cvičení',host);
  generator.href='Generator.html';generator.target='_blank';generator.rel='noopener';
  return generator;
+}
+function assignmentSettings(host,task){
+ const settings=elem('details','',host);settings.className='copy-task assignment-settings';
+ elem('summary','Upravit úkol',settings);
+ const form=elem('div','',settings);form.className='task-form';
+ const fields=elem('div','',form);fields.className='assignment-settings-fields';
+ const date=field('Odevzdat do',fields,task.due||'','date');
+ const badges=field('Udělit odznak za výsledek bez chyby',fields,'','checkbox');
+ badges.checked=tyden.badgesEnabled(task);
+ const note=elem('p','Změna odznaku platí pro další odevzdání. Získané odznaky zůstanou.',form);
+ note.className='assignment-settings-note';
+ const actions=elem('div','',form);actions.className='task-form-actions';
+ const status=elem('p','',actions);status.dataset.taskStatus='';status.setAttribute('role','status');
+ let saving=false;
+ async function save(action,changes,notice){
+  if(saving)return;
+  saving=true;
+  try{
+   const next=await api(action,{task:task.id,...changes});
+   if(!host.isConnected)return;
+   const saved=next.tasks?.find(entry=>entry.id===task.id);
+   if(!(action==='cancel-task'?saved?.cancelled:saved?.due===changes.due&&saved?.badgesEnabled===changes.badgesEnabled))
+    throw Error('Na školním serveru nejdřív aktualizuj Cloudflare Worker.');
+   model=next;renderSignedIn();
+   document.getElementById(host.id)?.focus();
+   msg.textContent=notice;
+  }finally{saving=false}
+ }
+ btn('Uložit změny',()=>save('edit-task',{due:date.value,badgesEnabled:badges.checked},'Nastavení úkolu je uložené.'),actions);
+ const cancel=btn('Zrušit úkol',()=>{
+  if(saving||!window.confirm('Zrušit úkol „'+task.title+'“ pro třídu '+roomLabel(task.room)+'? Žáci už ho nebudou moct otevřít. Odevzdané výsledky a odznaky zůstanou.'))return;
+  return save('cancel-task',{},'Úkol byl zrušen.');
+ },actions);
+ cancel.className='task-secondary-action';
 }
 function schoolRooms(){
  const archivedRooms=new Set(model.archivedRooms||[]);
@@ -795,7 +829,7 @@ function dashboard(){
   elem('p','Odznaky celkem · '+earnedBadges(own).length,r);
   if(!own.length)elem('p','Zatím žádné odevzdané cvičení.',r);
   for(const item of own.slice().reverse())detail(r,item.title,item);
-  const pending=tasks.filter(t=>!own.some(x=>x.task===t.id));if(pending.length)elem('p','K odevzdání: '+pending.map(t=>t.title).join(', '),r);return;
+  const pending=tasks.filter(t=>!t.cancelled&&!own.some(x=>x.task===t.id));if(pending.length)elem('p','K odevzdání: '+pending.map(t=>t.title).join(', '),r);return;
  }
  const roster=new Set(pupils.map(p=>p.code));
  const assigned=model.results.filter(r=>roster.has(r.code)&&tasks.some(t=>t.id===r.task));
@@ -810,6 +844,8 @@ function dashboard(){
   const item=elem('article','',board);item.className='assignment-row';
   item.id='task-'+t.id;item.tabIndex=-1;
   const identity=elem('div','',item);identity.className='assignment-identity';elem('h3',t.title,identity);
+  elem('p','Třída · '+roomLabel(t.room),identity).className='assignment-room';
+  if(t.cancelled)elem('span','Zrušený úkol',identity).className='assignment-cancelled';
   const names=taskTopics(t);
   elem('p',names.map(categoryLabel).join(' · '),identity);
   elem('small',[t.created?'Zadáno '+new Date(t.created).toLocaleDateString('cs-CZ'):'',taskSizeLabel(t)].filter(Boolean).join(' · '),identity);
@@ -830,7 +866,9 @@ function dashboard(){
   const value=elem('span',total?Math.round(100*score/total)+' %':'—',percentage);value.title=total?'Podíl správných doplnění':'Zatím bez výsledků';
   const d=elem('details','',completion);const toggle=elem('summary',codes.size+' z '+pupils.length,d);toggle.setAttribute('aria-label','Odevzdalo '+codes.size+' z '+pupils.length);
   const meter=elem('progress','',completion);meter.max=pupils.length||1;meter.value=codes.size;meter.setAttribute('aria-label','Odevzdané úkoly');
-  elem('p',pending.length?'Čekáme na: '+pending.map(p=>p.name).join(', '):'Všichni odevzdali.',d);
+  const submitted=pupils.filter(p=>codes.has(p.code));
+  elem('p',t.cancelled?(submitted.length?'Odevzdali: '+submitted.map(p=>p.name).join(', '):'Před zrušením nikdo neodevzdal.'):
+   pending.length?'Čekáme na: '+pending.map(p=>p.name).join(', '):'Všichni odevzdali.',d);
   if(t.kind===hledani.kind)articleClassResults(item,t,passed);
   if(t.weekly){
    const tools=elem('div','',item);tools.className='weekly-summary';
@@ -838,10 +876,11 @@ function dashboard(){
    const candidates=tyden.compatible(projectedItems(groups,taskTopics(t)),t.rows);
    const existing=new Set(t.pool.map(tyden.keyOf));
    const extras=candidates.filter(row=>!existing.has(tyden.keyOf(row)));
-   if(extras.length)btn('Rozšířit balíček o '+extras.length+' vět',async()=>{await api('extend',{task:t.id,pool:extras});await home()},tools);
+   if(!t.cancelled&&extras.length)btn('Rozšířit balíček o '+extras.length+' vět',async()=>{await api('extend',{task:t.id,pool:extras});await home()},tools);
   }
+  if(!t.cancelled)assignmentSettings(item,t);
   const others=rooms.filter(r=>r!==activeRoom);
-  if(others.length){const cp=elem('details','',item);cp.className='copy-task';elem('summary','Zadat také jiné třídě',cp);
+  if(!t.cancelled&&others.length){const cp=elem('details','',item);cp.className='copy-task';elem('summary','Zadat také jiné třídě',cp);
    const dest=dropdown(cp,'Třída',others.map(r=>[r,roomLabel(r)]),others[0]);
    btn('Připravit kopii',()=>t.kind===hledani.kind?articleComposer(dest.value,t):composer(dest.value,t.rows,null,t.title,t),cp)}
  }
