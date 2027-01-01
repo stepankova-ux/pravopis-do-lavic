@@ -249,6 +249,54 @@ function classBadges(pupils){
   }
  }
 }
+const pupilCardId=code=>'pupil-card-'+code;
+function printPupilCard(card,qr){
+ document.querySelector('.pupil-print-sheet')?.remove();
+ const sheet=elem('div','',document.body);sheet.className='pupil-print-sheet';
+ const copy=card.cloneNode(true),copyQR=copy.querySelector('canvas');
+ copyQR.getContext('2d').drawImage(qr,0,0);
+ sheet.append(copy);document.body.classList.add('printing-pupil-card');
+ function cleanup(){
+  sheet.remove();
+  if(!document.querySelector('.pupil-print-sheet'))document.body.classList.remove('printing-pupil-card');
+ }
+ window.addEventListener('afterprint',cleanup,{once:true});
+ try{window.print()}
+ catch(error){window.removeEventListener('afterprint',cleanup);cleanup();throw error}
+}
+function pupilCard(host,pupil,room){
+ const panel=elem('details','',host);panel.id=pupilCardId(pupil.code);panel.className='pupil-card-details';
+ elem('summary','Přihlašovací kartička',panel);
+ panel.addEventListener('toggle',()=>{
+  if(!panel.open||panel.querySelector('article'))return;
+  const article=document.createElement('article');article.className='pupil-login-card';
+  const address=new URL(location.href);address.search='';address.hash='';
+  const qr=elem('canvas','',article);qr.setAttribute('role','img');qr.setAttribute('aria-label','QR kód pro žáka '+pupil.name);
+  let link;
+  try{
+   link=pupilLoginLink(address,pupil.code);
+   drawPupilQR(qr,link);
+  }catch{
+   msg.textContent='QR kód se nepodařilo načíst. Obnov stránku a zkus kartičku otevřít znovu.';
+   return;
+  }
+  const info=elem('div','',article);info.className='pupil-card-info';
+  elem('p','Pravopis do lavic',info).className='pupil-card-brand';
+  elem('h3',pupil.name,info);
+  elem('p',roomLabel(room),info).className='pupil-card-room';
+  const code=elem('p','Osobní kód ',info);code.className='pupil-card-code';elem('strong',pupil.code,code);
+  if(demo)elem('p','Zkušební kartička platí jen v této zkušební třídě.',info).className='pupil-card-instruction';
+  else{
+   elem('p',address.host+address.pathname.replace(/\/index\.html$/,'/'),info).className='pupil-card-instruction';
+   elem('p','Naskenuj QR kód nebo zadej kód na webu. Potom zvol Vstoupit.',info).className='pupil-card-instruction';
+  }
+  panel.append(article);
+  const actions=elem('div','',panel);actions.className='pupil-card-actions';
+  btn('Vytisknout kartičku',()=>printPupilCard(article,qr),actions);
+  const open=elem('a','Otevřít odkaz pro žáka',actions);
+  open.href=link;open.target='_blank';open.rel='noopener noreferrer';
+ });
+}
 function classAdministration(pupils,rooms,removed){
  const top=section(roomLabel(activeRoom));top.className='teacher-head class-settings-head';top.querySelector('h2').tabIndex=-1;
  const roomName=activeRoom;
@@ -270,7 +318,14 @@ function classAdministration(pupils,rooms,removed){
  const name=field('Zobrazené jméno',roster);name.placeholder='Eliška N.';
  const singleId=uid();
  btn('Vytvořit kód',async()=>{
-  await api('pupil',{id:singleId,name:name.value,room:activeRoom});await home();
+  const label=name.value.trim(),known=new Set(model.pupils.map(pupil=>pupil.code));
+  const data=await api('pupil',{id:singleId,name:label,room:roomName});
+  if(!roster.isConnected)return;
+  const created=data.pupils.filter(pupil=>!pupil.archived&&(pupil.room||'')===roomName&&pupil.name===label&&!known.has(pupil.code));
+  await home();
+  const card=created.length===1?document.getElementById(pupilCardId(created[0].code)):null;
+  if(card){card.parentElement.open=true;card.open=true;card.querySelector('summary').focus()}
+  else msg.textContent='Žák byl přidán. Jeho kartičku otevřeš po rozkliknutí jména.';
  },roster);
  const bulk=elem('details','',roster);elem('summary','Vložit více žáků',bulk);
  elem('p','Každého žáka napiš na vlastní řádek v podobě, v jaké se má jeho jméno zobrazovat.',bulk);
@@ -293,6 +348,7 @@ function classAdministration(pupils,rooms,removed){
  for(const pupil of pupils){
   const detail=elem('details','',roster);elem('summary',pupil.name,detail);
   elem('p','Osobní kód: '+pupil.code,detail);
+  pupilCard(detail,pupil,roomName);
   const rename=elem('details','',detail);elem('summary','Upravit zobrazené jméno',rename);
   const displayed=field('Zobrazené jméno',rename,pupil.name);
   btn('Uložit jméno',async()=>{await api('rename-pupil',{code:pupil.code,name:displayed.value});await home()},rename);
