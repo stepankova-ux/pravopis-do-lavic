@@ -37,25 +37,60 @@ function classErrors(results){
  }
  return [...items.values()].map(e=>({row:mergeSentenceRows(e.rows),count:e.people.size})).sort((a,b)=>b.count-a.count);
 }
+function taskPanel(room,title,back){
+ clear();
+ const backBar=elem('div','',view);backBar.className='task-back';
+ btn(back?'Zpět na výběr typu':'Zpět na přehled',back||home,backBar);
+ const panel=section(title);panel.className='task-form';
+ const heading=panel.querySelector('h2');heading.tabIndex=-1;
+ const roomName=elem('p',roomLabel(room),panel);roomName.className='task-room-name';
+ heading.focus();
+ return panel;
+}
+function taskTypeChooser(room){
+ const panel=taskPanel(room,'Zadat úkol');
+ const choices=elem('div','',panel);choices.className='task-form-types';
+ for(const [name,description,open] of [
+  ['Doplňování','Vybereš jevy a počet doplnění. Cvičení lze zadat i jako týdenní úkol s odznakem.',()=>composer(room)],
+  ['Hledání chyb v textu','Vložíš článek a označíš čtyři slova, která mají žáci najít.',()=>articleComposer(room)],
+ ]){
+  const tile=btn('',open,choices);
+  elem('strong',name,tile);elem('span',description,tile);
+  tile.setAttribute('aria-label',name);
+ }
+}
+function taskGroup(panel,title){
+ const group=elem('fieldset','',panel);group.className='task-form-group';elem('legend',title,group);return group;
+}
+function taskActions(panel){
+ const actions=elem('div','',panel);actions.className='task-form-actions';
+ const status=elem('p','',actions);status.dataset.taskStatus='';status.setAttribute('role','status');
+ return actions;
+}
 function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
- clear();btn('Zpět na přehled',home,view);const s=section('Zadat úkol · '+roomLabel(room));
- if(!seed)btn('Zadat hledání chyb v textu',()=>articleComposer(room),s);
+ const s=taskPanel(room,'Doplňování',seed?null:()=>taskTypeChooser(room));
  const savedTemplate=model.tasks.filter(task=>task.weekly&&task.template&&(task.room||'')===room)
   .sort((a,b)=>b.created-a.created)[0];
  const preset=copied?.weekly?copied:!seed?savedTemplate:null;
- const title=field('Název',s,defaultTitle),due=field('Odevzdat do',s,'','date');
- const weekly=field('Týdenní úkol s odznakem',s,'','checkbox');
+ const basics=taskGroup(s,'Základní údaje');
+ const basicsGrid=elem('div','',basics);basicsGrid.className='task-form-fields';
+ const title=field('Název',basicsGrid,defaultTitle),due=field('Odevzdat do',basicsGrid,'','date');
+ const weekly=field('Týdenní úkol s odznakem',basics,'','checkbox');
  weekly.checked=Boolean(preset?.weekly||!seed);
- const limit=field('Čas na pokus v minutách (0 = bez limitu)',s,(preset?.limit||0)/60,'number');
+ const options=elem('details','',basics);
+ elem('summary','Časový limit a šablona',options);
+ options.open=Boolean(preset?.limit);
+ const limit=field('Čas na pokus v minutách (0 = bez limitu)',options,(preset?.limit||0)/60,'number');
  limit.min=0;limit.max=120;limit.step=1;
- const template=field('Použít nastavení jako šablonu pro třídu',s,'','checkbox');
+ const template=field('Použít nastavení jako šablonu pro třídu',options,'','checkbox');
  function flags(){
-  limit.parentElement.hidden=template.parentElement.hidden=!weekly.checked;
+  options.hidden=!weekly.checked;
  }
  weekly.onchange=flags;flags();
+ const content=taskGroup(s,'Obsah cvičení');
  const rows=seed?seed.slice():null;let choose;
  if(rows){
-  const list=elem('ol','',s);
+  const list=elem('ol','',content);
   function draw(){list.replaceChildren();rows.forEach((row,i)=>{
    const li=elem('li',row.text.replace(/[{}]/g,''),list);
    if(pool){const used=new Set(rows.map(r=>sentenceKey(r.text)));
@@ -66,7 +101,7 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
  }else{
   const quotas=preset?.precise?new Map():null;
   if(quotas)for(const row of preset.rows)for(const topic of tyden.rowTopics(row))quotas.set(topic,(quotas.get(topic)||0)+1);
-  choose=picker(s,preset?{topics:taskTopics(preset),total:taskCount(preset),combined:preset.combined,quotas}:null);
+  choose=picker(content,preset?{topics:taskTopics(preset),total:taskCount(preset),combined:preset.combined,quotas}:null);
  }
  function plan(){
   const sample=rows||choose();
@@ -75,6 +110,7 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
  }
  const preview=elem('details','',s);preview.hidden=true;
  elem('summary','Náhled pokusu',preview);const previewBody=elem('div','',preview);
+ const actions=taskActions(s);
  btn('Ukázat náhled pokusu',()=>{
   const {sample,available}=plan();
   previewBody.replaceChildren();
@@ -85,7 +121,8 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
   const list=elem('ol','',previewBody);
   for(const row of sample)elem('li',row.text.replace(/\{[^{}]+\}/g,'__'),list);
   preview.hidden=false;preview.open=true;
- },s);
+  preview.querySelector('summary').focus();
+ },actions).className='task-secondary-action';
  const id=uid();
  btn('Zadat třídě',async()=>{
   if(!title.value.trim())throw Error('Vyplň název úkolu.');
@@ -95,24 +132,27 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
    limit:Number(limit.value)*60,pool:available,template:template.checked,combined:choose?.combined()??copied?.combined,
    precise:choose?.precise()??copied?.precise});
   activeTab='Přehled';activeRoom=room;activePupil='';await home();
- },s);
+ },actions).className='task-submit-action';
 }
 function articleComposer(room,preset){
- clear();btn('Zpět na přehled',home,view);
- const panel=section('Najdi chyby v textu · '+roomLabel(room));
- const due=field('Odevzdat do',panel,'','date');
- const editor=elem('div','',panel);editor.className='hunt-editor';
+ const panel=taskPanel(room,'Hledání chyb v textu',preset?null:()=>taskTypeChooser(room));
+ const basics=taskGroup(panel,'Termín');
+ const fields=elem('div','',basics);fields.className='task-form-fields';
+ const due=field('Odevzdat do',fields,'','date');
+ const content=taskGroup(panel,'Článek a opravy');
+ const editor=elem('div','',content);editor.className='hunt-editor';
  const draft=hledani.editor(editor,preset);
- const actions=elem('div','',panel);actions.className='hunt-actions';
  const preview=elem('div','',panel);
+ const actions=taskActions(panel);
  btn('Náhled pro žáka',()=>{
   const article=draft.get();
-  preview.replaceChildren();elem('h3','Zkušební náhled',preview);
+  preview.replaceChildren();
+  const heading=elem('h3','Zkušební náhled',preview);heading.tabIndex=-1;heading.focus();
   const sample=elem('div','',preview);
   hledani.solve(sample,article.text,async selected=>({...article,selected}),result=>{
    sample.replaceChildren();hledani.result(sample,result);
   });
- },actions);
+ },actions).className='task-secondary-action';
  const id=uid();
  btn('Zadat třídě',async()=>{
   const article=draft.get();
@@ -120,8 +160,9 @@ function articleComposer(room,preset){
   if(!data.tasks?.some(task=>task.id===id&&task.kind===hledani.kind))
    throw Error('Nejdřív aktualizuj Cloudflare Worker pro hledání chyb.');
   activeTab='Přehled';activeRoom=room;activePupil='';await home();
- },actions);
- hledani.printControls(actions,draft.get);
+ },actions).className='task-submit-action';
+ const printing=elem('details','',content);elem('summary','Tisk zadání a klíče',printing);
+ hledani.printControls(printing,draft.get);
 }
 function pupilCodeImport(roster,room){
  const panel=elem('details','',roster);elem('summary','Načíst kódy z offline generátoru',panel);
@@ -745,7 +786,7 @@ function dashboard(){
  const filter=dropdown(top,'Žák',[['','Celá třída'],...pupils.map(p=>[p.code,p.name])],activePupil);
  filter.onchange=()=>{activePupil=filter.value;home()};
  btn('Nastavení třídy',()=>showClassSettings(activeRoom),top).className='teacher-head-link';
- btn('Zadat úkol',()=>composer(activeRoom),top);
+ btn('Zadat úkol',()=>taskTypeChooser(activeRoom),top);
  if(activePupil){
   const pupil=pupils.find(p=>p.code===activePupil);
   const own=model.results.filter(x=>x.code===activePupil);

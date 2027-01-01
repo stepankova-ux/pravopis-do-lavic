@@ -43,7 +43,15 @@ async function api(action,b={}){
 }
 function elem(tag,text,parent=view){const e=document.createElement(tag);if(text)e.textContent=text;parent.append(e);return e}
 function section(title){const s=elem('section');elem('h2',title,s);return s}
-function btn(label,fn,p){const b=elem('button',label,p);b.onclick=async()=>{msg.textContent='';b.disabled=true;try{await fn()}catch(err){msg.textContent=err.message}finally{b.disabled=false}};return b}
+function btn(label,fn,p){
+ const b=elem('button',label,p);
+ b.onclick=async()=>{
+  const status=b.closest('.task-form')?.querySelector('[data-task-status]')||msg;
+  status.textContent='';b.disabled=true;
+  try{await fn()}catch(err){status.textContent=err.message}finally{b.disabled=false}
+ };
+ return b;
+}
 function field(name,p,value='',type='text'){const l=elem('label',name+' ',p),i=elem('input','',l);i.type=type;i.value=value;return i}
 function clear(){clearInterval(exerciseTimer);clearTimeout(advanceTimer);exerciseTimer=advanceTimer=0;view.replaceChildren();msg.textContent=''}
 let studentTab='Přehled';
@@ -84,9 +92,10 @@ function login(){
  }
 }
 function picker(s,preset){
- const method=dropdown(s,'Počet doplnění',[['total','Celkem'],['precise','Zvlášť pro každý jev']],preset?.quotas?'precise':'total');
+ const mode=elem('div','',s);mode.className='practice-mode';
+ const method=dropdown(mode,'Počet doplnění',[['total','Celkem'],['precise','Zvlášť pro každý jev']],preset?.quotas?'precise':'total');
  method.setAttribute('aria-label','Počet doplnění');
- const filters=elem('details','',s);elem('summary','Vybrat pravopisné jevy',filters);
+ const filters=elem('details','',s);const caption=elem('summary','Vybrat pravopisné jevy',filters);
  const settings=categoryNames(groups).map(name=>{
   const row=elem('div','',filters);row.className='practice-topic';
   const l=elem('label','',row);
@@ -98,7 +107,7 @@ function picker(s,preset){
   qty.setAttribute('aria-label','Počet doplnění – '+categoryLabel(name));
   return {name,check,qty};
  });
- const n=field('Počet doplnění celkem',s,preset?.total||'10','number');n.min=1;
+ const n=field('Počet doplnění celkem',mode,preset?.total||'10','number');n.min=1;
  const combinedLabel=elem('label','',s),combined=elem('input','',combinedLabel);
  combined.type='checkbox';combined.checked=Boolean(preset?.combined);combinedLabel.append(' Jen spojení s oběma koncovkami');
  filters.open=Boolean(preset);
@@ -106,6 +115,7 @@ function picker(s,preset){
  const precise=()=>method.value==='precise';
  function capacity(){
   const selected=selectedNames();
+  caption.textContent='Vybrat pravopisné jevy'+(selected.length?' ('+selected.length+')':'');
   n.parentElement.hidden=precise();
   combinedLabel.hidden=!canCombineEndings(selected);
   if(combinedLabel.hidden)combined.checked=false;
