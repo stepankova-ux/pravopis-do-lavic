@@ -176,10 +176,36 @@ globalThis.tyden = (() => {
   return name;
  }
  function codeId(){return crypto.randomUUID().replaceAll('-','').slice(0,16)}
+ function unusedLoginCode(store){
+  let code;
+  do{code=codeId()}while(store.read('p:'+code)||store.read('login:'+code));
+  return code;
+ }
+ const pupilLoginCode=pupil=>pupil.loginCode||pupil.code;
+ function wordTokens(text){
+  return (text.match(/\{[^{}]+\}|[^\s{}]+|\s+/gu)||[]).reduce((words,part)=>{
+   if(/^\s/u.test(part)){words.push('');return words}
+   if(!words.length)words.push('');
+   words[words.length-1]+=part;
+   return words;
+  },[]).filter(Boolean);
+ }
  function weeklyStateKey(code,task){return 'w:'+code+':'+task}
  function weeklyResultKey(code,id){return 'r:'+code+':weekly:'+id}
  function saveState(store,state){
   store.write(state.active?'w-active':'w',weeklyStateKey(state.code,state.task),state);
+ }
+ function rememberWord(store,student,b,row,now,waiting){
+  const index=Number(b.word);
+  const word=wordTokens(row.text)[index]?.replace(/[{}]/g,'').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');
+  requireInput(Number.isInteger(index)&&word&&word.length<=150,'Vyber slovo ve spojení.');
+  const context=row.text.replace(/[{}]/g,'');
+  const key='word:'+student.code+':'+JSON.stringify([word.toLocaleLowerCase('cs'),context,b.task||'',waiting||'']);
+  if(!store.read(key))store.write('word',key,{key,code:student.code,room:student.room||'',word,context,date:now,task:b.task||'',waiting:waiting||''});
+ }
+ function replacement(pool,rows,row,used=[]){
+  const unavailable=new Set([...rows.map(keyOf),...used]);
+  return shuffle(pool.filter(item=>signature(item)===signature(row)&&!unavailable.has(keyOf(item))))[0];
  }
  function complete(store,state,task,date,reason){
   const attempt=state.active,id=weeklyResultKey(state.code,attempt.id);
@@ -225,7 +251,19 @@ globalThis.tyden = (() => {
  function isArchivedRoom(store,room){return Boolean(store.read('room-status:'+room)?.archived)}
  function adminAction(store,b,now){
   const room=String(b.room||'').trim();
-  let codeImport;
+  let codeImport,previousVisit;
+  if(b.action==='teacher-login'){
+   previousVisit=store.read('teacher-visit')??null;
+   store.write('preference','teacher-visit',now);
+  }
+  if(b.action==='rotate-code'){
+   const pupil=store.read('p:'+b.code);
+   requireInput(pupil&&!pupil.archived&&!isArchivedRoom(store,pupil.room||''),'Tento žák není aktivní.');
+   requireInput(b.previous===pupilLoginCode(pupil),'Kód už se změnil. Obnov přehled žáka.');
+   const loginCode=unusedLoginCode(store);
+   store.write('login','login:'+loginCode,pupil.code);
+   store.write('p','p:'+pupil.code,{...pupil,loginCode});
+  }
   if(['class','move','pupil','pupils','import-pupil-codes','assign','threshold'].includes(b.action))
    requireInput(!isArchivedRoom(store,room),'Tato třída je v archivu. Nejdřív ji obnov.');
   if(b.action==='bank')store.write('bank','bank',String(b.source));
@@ -263,7 +301,7 @@ globalThis.tyden = (() => {
    const names=entries.map(displayedPupilName);
    const batch='p-batch:'+String(b.id||'');
    if(!b.id||!store.read(batch)){
-    for(const name of names){const code=codeId();store.write('p','p:'+code,{code,name,room})}
+    for(const name of names){const code=unusedLoginCode(store);store.write('p','p:'+code,{code,name,room})}
     if(b.id)store.write('batch',batch,true);
    }
   }
@@ -271,19 +309,22 @@ globalThis.tyden = (() => {
    requireInput(b.format==='pravopis-kody-v1'&&Array.isArray(b.pupils)&&b.pupils.length>0&&b.pupils.length<=100,
     'Vyber soubor s 1 až 100 kódy z offline generátoru.');
    const seen=new Set(),newPupils=[];
-   let archived=0;
+   let archived=0,revoked=0;
    for(const entry of b.pupils){
     const code=entry?.code;
     requireInput(typeof code==='string'&&/^[a-f0-9]{16}$/.test(code)&&!seen.has(code),'Soubor obsahuje neplatný nebo opakovaný kód.');
     seen.add(code);
-    const name=displayedPupilName(entry),existing=store.read('p:'+code);
+    const alias=store.read('login:'+code);
+    const name=displayedPupilName(entry),existing=store.read('p:'+code)||(alias&&store.read('p:'+alias));
     requireInput(!existing||existing.name===name&&(existing.room||'')===room,'Některý kód už patří jinému žákovi nebo jiné třídě.');
     if(!existing)newPupils.push({code,name,room});
     else if(existing.archived)archived++;
+    else if(pupilLoginCode(existing)!==code)revoked++;
    }
    for(const pupil of newPupils)store.write('p','p:'+pupil.code,pupil);
    codeImport={added:newPupils.length,existing:b.pupils.length-newPupils.length};
    if(archived)codeImport.archived=archived;
+   if(revoked)codeImport.revoked=revoked;
   }
   if(b.action==='rename-pupil'){
    const pupil=store.read('p:'+b.code);requireInput(pupil,'Neznámý žák.');
@@ -304,6 +345,7 @@ globalThis.tyden = (() => {
     task.roster=store.list('p').filter(p=>(p.room||'')===room&&!p.archived).map(p=>p.code);
     task.combined=Boolean(b.combined);task.precise=Boolean(b.precise);task.template=Boolean(b.template);
    }
+   else if(b.pool)task.pool=compatible(assertRows(b.pool),rows);
    store.write('a','a:'+task.id,task);
   }
   if(b.action==='extend'||b.action==='correct'){
@@ -339,10 +381,53 @@ globalThis.tyden = (() => {
    }
   }
   return {now,classes:store.list('c'),archivedRooms:store.list('room-status').filter(item=>item.archived).map(item=>item.room),
-   reports:store.list('h'),bank:store.read('bank')||'',pupils:store.list('p'),tasks:store.list('a'),results:historyFor(store),thresholds:store.list('threshold'),grades:store.list('grade'),trainingSettings:store.list('training'),codeImport};
+   reports:store.list('h'),words:store.list('word'),bank:store.read('bank')||'',pupils:store.list('p'),tasks:store.list('a'),results:historyFor(store),thresholds:store.list('threshold'),grades:store.list('grade'),trainingSettings:store.list('training'),codeImport,previousVisit};
  }
  function studentAction(store,b,student,now){
   const code=student.code,room=student.room||'';
+  if(b.action==='word-understood'){
+   const entry=store.read(String(b.entry||''));
+   requireInput(entry?.code===code&&typeof entry.word==='string','Slovo už není dostupné.');
+   for(const row of store.list('word')){
+    if(row.code===code&&row.word.toLocaleLowerCase('cs')===entry.word.toLocaleLowerCase('cs'))
+     store.write('word',row.key,{...row,understood:true});
+   }
+   return {};
+  }
+  if(b.action==='word-note'){
+   const task=b.task?taskFor(store,student,b.task):null;
+   const index=Number(b.row);
+   requireInput(Number.isInteger(index)&&index>=0,'Spojení už není otevřené.');
+   if(task?.weekly){
+    const state=store.read(weeklyStateKey(code,task.id)),active=state?.active;
+    requireInput(active&&active.id===b.attempt&&active.rows[index],'Pokus už je zavřený. Otevři týdenní úkol znovu.');
+    const publicRows=publicAttempt(active,now);
+    requireInput(publicRows.rows[index].text===b.text,'Spojení se mezitím změnilo. Otevři úkol znovu.');
+    const row=active.rows[index],offset=count(active.rows.slice(0,index));
+    const firstEmpty=active.answers.indexOf(null);
+    requireInput(firstEmpty>=offset&&firstEmpty<offset+count([row]),'Spojení už není otevřené.');
+    rememberWord(store,student,b,row,now,active.id);
+    const swapped=firstEmpty===offset?replacement(task.pool,active.rows,row,active.swapped||[]):null;
+    if(swapped){
+     active.swapped=[...(active.swapped||[]),keyOf(row)];
+     active.rows[index]=swapped;
+     const kind=signature(row);state.seen[kind]=[...new Set([...(state.seen[kind]||[]),keyOf(swapped)])];
+     saveState(store,state);
+    }
+    return {changed:Boolean(swapped),attempt:publicAttempt(active,now)};
+   }
+   if(task){
+    const draftKey='word-draft:'+JSON.stringify([code,task.id,String(b.attempt||'').slice(0,50)]);
+    const draft=store.read(draftKey)||{rows:task.rows.slice(),used:[]},row=draft.rows[index];
+    requireInput(row&&row.text===b.text,'Spojení se mezitím změnilo.');
+    rememberWord(store,student,b,row,now);
+    const swapped=b.canReplace?replacement(task.pool||[],draft.rows,row,draft.used):null;
+    if(swapped){draft.used.push(keyOf(row));draft.rows[index]=swapped;store.write('word-draft',draftKey,draft)}
+    return {changed:Boolean(swapped),row:swapped};
+   }
+   requireInput(typeof b.text==='string'&&b.text.length<=3000,'Spojení není dostupné.');
+   rememberWord(store,student,b,{text:b.text},now);return {};
+  }
   if(b.action==='start'||b.action==='answer'||b.action==='submit'){
    const task=taskFor(store,student,b.task);
    requireInput(task.weekly,'Tento úkol nemá opakované pokusy.');
@@ -385,12 +470,13 @@ globalThis.tyden = (() => {
   if(b.action==='finish'){
    const task=b.task?taskFor(store,student,b.task):null;
    requireInput(!task?.weekly,'Týdenní pokus odevzdej ze svého rozpracovaného úkolu.');
-   const rows=assertRows(task?task.rows:b.rows),expected=rows.flatMap(gapsOf);
+   const draft=task&&store.read('word-draft:'+JSON.stringify([code,task.id,String(b.id).slice(0,50)]));
+   const rows=assertRows(task?(draft?.rows||task.rows):b.rows),expected=rows.flatMap(gapsOf);
    requireInput(Array.isArray(b.answers)&&expected.length===b.answers.length&&b.answers.every(answer=>typeof answer==='string'),'Neplatné odpovědi.');
    const id='r:'+code+':'+(task?'task:'+task.id:'free:'+String(b.id).slice(0,50));
    let result=store.read(id);
    if(!result){
-    result={code,task:task?.id||'',title:task?.title||String(b.title||'Volný trénink').slice(0,150),date:now,rows,answers:b.answers,score:expected.filter((answer,i)=>answer===b.answers[i]).length,total:expected.length};
+    result={code,room,task:task?.id||'',title:task?.title||String(b.title||'Volný trénink').slice(0,150),date:now,rows,answers:b.answers,score:expected.filter((answer,i)=>answer===b.answers[i]).length,total:expected.length};
     store.write('r',id,result);
    }
    return result;
@@ -404,15 +490,18 @@ globalThis.tyden = (() => {
    return {weekly:true,id:task.id,title:task.title,room,due:task.due,created:task.created,limit:task.limit,
     total:count(task.rows),topics:topicsOf(task.rows),active:Boolean(state?.active)};
   });
-  return {now,bank:store.read('bank')||'',trainingTopics:store.read('training:'+room)?.topics??null,name:student.name,tasks,history,done:[...new Set(history.filter(row=>row.task).map(row=>row.task))],
+  const words=store.list('word').filter(entry=>entry.code===code&&(!entry.waiting||store.read(weeklyResultKey(code,entry.waiting))));
+  return {now,bank:store.read('bank')||'',trainingTopics:store.read('training:'+room)?.topics??null,name:student.name,tasks,history,words,done:[...new Set(history.filter(row=>row.task).map(row=>row.task))],
    bonus:{threshold,count:threshold?grade.pending.length%threshold:0,waiting:grade.available,recorded:entries.filter(entry=>entry.room===room).length}};
  }
  function route(store,b,{admin=false,key,now=Date.now()}){
   const typed=String(key||'').trim();
-  const student=admin?null:store.read('p:'+typed)||(/^[0-9a-f]{16}$/i.test(typed)?store.read('p:'+typed.toLowerCase()):null);
-  requireInput(admin||student&&!student.archived&&!isArchivedRoom(store,student.room||''),'Nesprávný kód.');
+  const normalized=/^[0-9a-f]{16}$/i.test(typed)?typed.toLowerCase():typed;
+  const alias=admin?null:store.read('login:'+normalized);
+  const student=admin?null:store.read('p:'+(alias||typed))||store.read('p:'+normalized);
+  requireInput(admin||student&&[typed,normalized].includes(pupilLoginCode(student))&&!student.archived&&!isArchivedRoom(store,student.room||''),'Nesprávný kód.');
   closeExpired(store,now);
   return admin?adminAction(store,b,now):studentAction(store,b,student,now);
  }
- return {route,nextAlarm,closeExpired,keyOf,gapsOf,rowTopics,topicsOf,count,deadline,compatible,poolSize,variant,options,scored,eligible,schoolBadges,gradeState,taskSummary,pupilName};
+ return {route,nextAlarm,closeExpired,keyOf,gapsOf,rowTopics,topicsOf,count,deadline,compatible,poolSize,variant,options,scored,eligible,schoolBadges,gradeState,taskSummary,pupilName,pupilLoginCode,wordTokens};
 })();

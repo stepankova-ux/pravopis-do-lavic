@@ -59,6 +59,15 @@ button:focus-visible{outline:3px solid #c28526;outline-offset:3px}
 .pupil-card-code strong{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;user-select:all}
 .pupil-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .pupil-card-actions a{font-size:.9rem;color:#344a76}
+.teacher-view nav a{padding:9px 15px;font-size:.91rem;color:#344a76}
+.training-category{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;border-top:1px solid var(--line);padding:6px 0}
+.training-category>label{margin:0}
+.training-category>details{margin:0;color:#415474}
+.training-category:has(>details[open])>details{flex-basis:100%}
+.training-items{max-height:17rem;overflow:auto;padding:5px 12px}
+.error-list mark{background:#ffedbb;color:#312a27;padding:1px 3px;border-radius:4px}
+.error-list mark strong{text-decoration:underline;text-underline-offset:.18em}
+.error-list .meta{margin:2px 0 8px}
 .pupil-print-sheet{display:none}
 @media print{
  body.printing-pupil-card>main{display:none}
@@ -303,4 +312,4 @@ button:focus-visible{outline:3px solid #c28526;outline-offset:3px}
 }
 @media(max-width:350px){.badge-grid{grid-template-columns:1fr}}
 </style><main><header><small id="mode"></small><h1>Pravopis do lavic</h1></header><div id="view"></div><p role="status" id="msg"></p></main>
-<script src="nastaveni.js"></script><script src="banka.js"></script><script src="spolecne.js"></script><script src="tyden.js?v=20270101-archiv"></script><script src="qr.js?v=20270101-karticky"></script><script src="prehled.js?v=20270101-karticky"></script><script src="pokrok.js?v=20270101"></script><script src="trida.js?v=20270101"></script></html>
+<script src="nastaveni.js"></script><script src="banka.js"></script><script src="spolecne.js"></script><script src="tyden.js?v=20270101-doladeni"></script><script src="qr.js?v=20270101-karticky"></script><script src="prehled.js?v=20270101-doladeni"></script><script src="pokrok.js?v=20270101"></script><script src="trida.js?v=20270101-doladeni"></script></html>

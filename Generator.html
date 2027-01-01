@@ -1,0 +1,2271 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pravopis do lavic</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+.pupil-codes{margin:18px 0}
+.pupil-codes summary{font-weight:700;cursor:pointer}
+.pupil-code-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-top:12px}
+.pupil-code-controls label{display:grid;gap:4px}
+.pupil-code-controls input,.pupil-code-controls textarea{width:100%;font:inherit;padding:7px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
+.pupil-code-controls .full{grid-column:1/-1}
+.pupil-code-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.pupil-code-card{display:grid;grid-template-columns:minmax(0,1fr) 116px;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;break-inside:avoid}
+.pupil-code-card h3,.pupil-code-card p{margin:0}
+.pupil-code-card h3{white-space:pre-wrap;overflow-wrap:anywhere}
+.pupil-code-card a{font-size:.77rem;overflow-wrap:anywhere;color:inherit}
+.pupil-code-card canvas{width:100%;height:auto;image-rendering:pixelated}
+.pupil-code-room{font-size:.83rem;color:var(--muted)}
+.pupil-code-value{font:600 .94rem/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+@media(max-width:620px){.pupil-code-controls,.pupil-code-cards{grid-template-columns:1fr}}
+@media print{
+ body:not([data-print="codes"]) .pupil-codes{display:none!important}
+ body[data-print="codes"] .columns,body[data-print="codes"] .pupil-code-controls{display:none!important}
+ body[data-print="codes"] .pupil-codes{padding:0;margin:0;border:0}
+ body[data-print="codes"] .pupil-code-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm}
+ body[data-print="codes"] .pupil-code-card{grid-template-columns:minmax(0,1fr) 30mm;border:1px solid #444;border-radius:0}
+}
+textarea[aria-label="Text importu"]{display:block;width:100%}
+:root{color-scheme:light;--ink:#172e29;--muted:#4b625b;--green:#006451;--pale:#ecf6f1;--paper:#fff;--line:#c8d8d0;--error:#a62927}
+*{box-sizing:border-box}body{margin:0;background:#f2f6f3;color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}main{max-width:1120px;padding:32px 22px 48px;margin:auto}.mast{display:flex;align-items:start;gap:14px;margin-bottom:24px}.symbol{font:bold 23px/1.7 Georgia,serif;background:var(--green);color:white;border-radius:12px;padding:7px 17px}.kicker{color:var(--green);font-size:.76rem;letter-spacing:.13em;text-transform:uppercase;font-weight:800;margin:0}h1{font-size:clamp(2rem,4vw,2.7rem);line-height:1.04;margin:.13em 0 .25em}p{margin:.45em 0 0}.sub,.hint,small{color:var(--muted)}.columns{display:grid;grid-template-columns:minmax(330px,1fr) minmax(0,1.08fr);gap:18px;align-items:start}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:21px;min-width:0}h2{font-size:1.28rem;margin:0 0 10px}fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-weight:750;margin:0 0 7px}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.categories{display:grid;gap:5px;margin:6px 0 18px}.row{display:flex;gap:8px;align-items:center;background:#f8faf8;border:1px solid transparent;border-radius:8px;padding:5px 8px;min-height:37px}.row.selected{background:var(--pale);border-color:#b6d6c6}.option{display:flex;gap:8px;flex:1;align-items:center;cursor:pointer}.cap{font-size:.75rem;white-space:nowrap;margin-left:auto}input[type=checkbox],input[type=radio]{accent-color:var(--green);height:17px;width:17px;margin:0;flex:none}input[type=number]{font:inherit;color:var(--ink);width:5.25rem;border:1px solid #9db8ab;background:white;border-radius:7px;padding:6px 8px}input.qty{font-size:.85rem;width:4rem;padding:3px 4px}button{font:650 .88rem/1.25 system-ui,sans-serif;background:#fff;color:var(--green);border:1px solid #92b6a8;border-radius:8px;padding:9px 12px;cursor:pointer}button:hover{background:#e5f4ed}button:disabled{opacity:.55;color:var(--muted);cursor:default}.primary{color:white;background:var(--green);border-color:var(--green);font-size:1rem;padding:10px 15px}.primary:hover{color:white;background:#004d3f}.mode{display:flex;align-items:center;gap:8px;margin:5px 0}.totalline{display:flex;gap:10px;align-items:center;margin-top:8px}.hint{font-size:.84rem;margin:.5rem 0}.err{color:var(--error);font-weight:650}.ok{color:var(--green)}:focus-visible{outline:2px solid #167b65;outline-offset:3px}.sheet{margin:15px 0;border-top:1px solid var(--line);padding-top:17px}.sheet h3{margin:0;font-size:1.27rem}.identity{margin:8px 0;font-size:.85rem}.sheet ol{padding-left:1.55em;margin-bottom:0}.sheet li{padding-left:.2em;margin-bottom:8px;break-inside:avoid}.gap{letter-spacing:.02em;white-space:nowrap}.key strong{color:var(--green)}.key small{font-size:.75em}summary{cursor:pointer;color:var(--green);font-weight:750}.meta{font-size:.85rem;color:var(--muted)}footer{margin-top:16px;font-size:.85rem;color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:780px){main{padding:20px 12px}.columns{grid-template-columns:1fr}.card{padding:15px}}
+@page{size:A4;margin:16mm}
+@media print{body{background:white;color:black;font:12pt/1.4 Arial,sans-serif}main{max-width:none;padding:0}.mast,.settings,.toolbar,footer,summary{display:none!important}.columns{display:block}.preview{padding:0;border:0;border-radius:0}.sheet{margin:0;padding:0;border:0}.sheet li{margin-bottom:8pt}.sheet h3{font-size:18pt}.identity{font-size:10pt}.key strong,.key small{color:black}body[data-print=worksheet] .key,body[data-print=key] .worksheet{display:none!important}body:not([data-print]) .key{display:none!important}}
+body[data-layout="compact"] .sheet ol{padding:0;line-height:1.75}body[data-layout="compact"] .sheet li{display:inline;padding:0;margin:0}body[data-layout="compact"] .sheet li:not(:last-child)::after{content:"; "}body[data-layout="compact"] .sheet li small{display:none}#layout{max-width:100%;font:inherit}.sheet .swap{font-size:.72rem;padding:2px 6px;margin:0 3px;vertical-align:middle}@media print{.sheet .swap{display:none!important}}</style></head>
+<body><main>
+<header class="mast"><span class="symbol" aria-hidden="true">i / y</span><div><p class="kicker">Pomůcka pro učitele</p><h1>Pravopis do lavic</h1><p class="sub">Cvičení do sešitu i k vytištění. Vyber jevy, zbytek obstará generátor.</p></div></header>
+<div class="columns">
+<section class="card settings" aria-labelledby="settings-heading"><h2 id="settings-heading">Sestav cvičení</h2>
+<form id="settings" novalidate>
+<fieldset><legend>1. Pravopisné kategorie</legend>
+<div class="actions"><button type="button" id="all">Vybrat všechny</button><button type="button" id="none">Vymazat výběr</button></div>
+<div class="categories" id="categories"></div></fieldset>
+<fieldset><legend>2. Počet doplnění</legend>
+<label id="combined-label" class="mode" hidden><input type="checkbox" id="combined"> Jen spojení s oběma koncovkami</label>
+<label class="mode"><input type="radio" name="mode" value="total" checked> Celkem za celé cvičení</label>
+<label class="mode"><input type="radio" name="mode" value="precise"> Nastavit v každé kategorii zvlášť</label>
+<label class="totalline" id="total-line" for="total">Celkem <input id="total" type="number" min="1" value="12" step="1"></label>
+<p id="info" class="hint" aria-live="polite"></p></fieldset>
+<div class="actions"><button type="submit" class="primary">Vygenerovat cvičení</button></div>
+<p id="error" class="err" role="alert" hidden></p>
+</form><div id="importer"></div>
+</section>
+<section class="card preview" aria-label="Náhled pracovního listu">
+<div class="toolbar"><h2>Pracovní list a klíč</h2>
+<label>Rozložení pracovního listu <select id="layout"><option value="compact">Za sebou se středníky</option><option value="lines">Každé spojení na zvláštním řádku</option></select></label>
+<p id="status" class="meta" role="status">Po vygenerování se tady objeví cvičení i řešení.</p>
+<div class="actions" id="output-controls" hidden><button type="button" data-print="worksheet">Tisk pracovního listu</button><button type="button" data-print="key">Tisk klíče</button><button type="button" data-copy="worksheet">Zkopírovat zadání</button><button type="button" data-copy="key">Zkopírovat klíč</button></div>
+</div>
+<article class="sheet worksheet" id="worksheet" hidden><h3>Pravopisné cvičení</h3><div class="identity">Jméno: ____________________ &nbsp; Třída: ______ &nbsp; Datum: __________</div><p id="worksheet-instructions"></p><ol id="questions"></ol></article>
+<details class="sheet key" id="key" hidden><summary>Zobrazit / skrýt řešení</summary><h3>Klíč k pravopisnému cvičení</h3><ol id="answers"></ol></details>
+</section>
+</div>
+<details class="card pupil-codes" id="pupil-codes">
+<summary>Kódy a přihlašovací kartičky pro žáky</summary>
+<div class="pupil-code-controls">
+<label>Třída (volitelně)<input id="codes-room" maxlength="60" placeholder="např. Prima A"></label>
+<label>Adresa školního webu<input id="codes-url" type="url" value="https://stepankova-ux.github.io/pravopis-do-lavic/"></label>
+<label class="full">Seznam žáků<textarea id="codes-names" rows="5" placeholder="Eliška N.&#10;Adam Říha&#10;Kája"></textarea></label>
+<div class="full">Každého žáka napiš na vlastní řádek v podobě, v jaké se má jméno zobrazit na kartičce.</div>
+<div><button type="button" class="primary" id="codes-generate">Vygenerovat kódy</button></div>
+<label>Otevřít uložené kódy<input type="file" id="codes-file" accept=".json,application/json"></label>
+<p class="full" id="codes-status" role="status"></p>
+<div class="actions full" id="codes-actions" hidden>
+<button type="button" id="codes-export">Stáhnout kódy pro import</button>
+<button type="button" id="codes-print">Vytisknout kartičky</button>
+</div>
+</div>
+<div class="pupil-code-cards" id="pupil-code-cards"></div>
+</details>
+<footer><span id="bank-count"></span> · Funguje bez internetu a nic neodesílá.</footer></main>
+<script>const initialBank="@I / Y – slovní spojení\nRozdm{ý}chávat oheň\nnedom{y}sleli to\nobchod s náb{y}tkem\nsm{í}šený les\nzb{y}tečné výdaje\nlesní m{ý}tina\nm{y}s je výběžek do moře\nl{í}čil nám své příběhy\nbl{y}štivý poklad\nopl{ý}vá krásou\nml{í}t ob{i}lí ve ml{ý}ně\nhezká vyhl{í}dka\nkrál dob{y}l další hrad\nm{ý}tná brána\nom{y}lem vypl{i}vl bonbón\npol{y}kej pomalu\npořád předb{í}há\nmladý b{ý}ček\nvyb{í}rá si boty\nklub{í}čko vlny\npl{y}nulý provoz\nje to hm{y}zožravec\nslepice seděly na b{i}dle\nzačal km{i}tat nohama\nodm{y}ká dveře\nvypl{ý}tvala všechny zásoby vody\nzam{í}řila na terč\nje nedosl{ý}chavý\nmá na hlavě l{y}sinu\ndob{i}l si telefon\nslep{ý}š se vyhříval na slunci\nbl{í}zký přítel\nnachom{ý}tl se k hádce\n@Vyjmenovaná a příbuzná slova po B\nBabička má ráda barevný náb{y}tek.\nV zoologické zahradě jsme pozorovali b{i}zona.\nPověsili jsme na stěnu novou b{í}lou poličku.\nNa statku chovají kob{y}lu.\nNáš b{ý}valý soused se odstěhoval.\nDěda pěstuje léčivé b{y}liny.\nDříve tady b{ý}val malý mlýn.\nK Vánocům jsem dostal b{i}cí soupravu.\nZ nového bytu to máme bl{i}zko do školy.\nPřes prázdniny jsme nab{y}li spoustu nových zkušeností.\nTelefon se dnes vůbec nenab{í}jí.\nV ohradě postával statný b{ý}k.\n@Vyjmenovaná a příbuzná slova po L\nOblékla si l{ý}kové sandály.\nNa hodinu přinesl kousek l{ý}ka.\nV potoce pl{y}nula čistá voda.\nOdpoledne pojedeme do ml{ý}na.\nPl{y}šový medvěd seděl na polici.\nV dálce jsme usl{y}šeli houkání vlaku.\nNa batohu jsme našli l{í}stek se jménem.\nZa okny se ozýval hluk a l{i}dé vycházeli před dům.\nNa výletě jsme překročili hranici a bl{í}žili se k městu.\nK snídani jsem dostal jahodové l{í}vance.\nBratr se obl{í}kal do školní uniformy.\nV zimě rádi l{y}žujeme.\nVe stínu se schovala l{i}ška.\n@Vyjmenovaná a příbuzná slova po M\nUnavené dítě začalo zívat a m{ý}lit se v odpovědích.\nMyčka dom{y}la nádobí.\nVčela patří mezi hm{y}z.\nM{i}lan odjel na výlet.\nNa zahradě postavili úkryt pro hm{y}zí obyvatele.\nAutobus m{i}nul odbočku k nádraží.\nM{ý}dlo leželo u umyvadla.\nNad zadanou hádankou chvíli přem{ý}šlel.\nTuristé po m{í}rném stoupání dorazili k chatě.\nKolem pole běhala drobná m{y}š.\nLesní dělníci m{ý}tili náletové dřeviny.\nSestra si koupila m{i}nerální vodu.\nVe větě zbytečně opakuješ stejnou m{y}šlenku.\n@Vyjmenovaná a příbuzná slova po P\nNetop{ý}r vyletěl ze skalní dutiny.\nMouku jsme vysypali z velkého p{y}tle.\nVečer jsme opékali špekáčky a zp{í}vali písně.\nNa půdě jsme našli starý p{í}semný záznam.\nNa zahrádce se mění květ v plod po op{y}lení.\nNa výlet jsme si zabalili pití a sušenky s p{i}škoty.\nNa konci dne byl na svůj výkon p{y}šný.\nPřes jemný p{í}sek vedly drobné stopy.\nPodlahu pokrývala vrstva p{i}lin.\nP{y}tlák lovil bez povolení.\nPes vyplázl jazyk a po chvíli se nap{i}l.\n@Vyjmenovaná a příbuzná slova po S\nOtec se těšil na návštěvu svého s{y}na.\nO přestávce jsme snědli chléb se s{ý}rem.\nV ruce držel ostrý srp a kos{i}l trávu.\nS{ý}korka přiletěla ke krmítku.\nKotě nespokojeně s{y}čelo.\nPo večeři byl každý s{y}tý.\nDo akvária jsme nasypali krmení přes jemné s{í}to.\nTašky jsme si nesli přes s{i}lný protivítr.\nMouku přes{y}peme do suché nádoby.\nVysoká tráva zas{y}chala na slunci.\nV pohádce se z chudého s{i}rotka stal král.\n@Vyjmenovaná a příbuzná slova po V\nNa záhoně začala rozkvétat v{i}olka.\nVítr rozv{í}řil prach.\nZe dvora se ozvalo psí v{y}tí.\nDěda pěstuje v{i}šně.\nUž jste si zv{y}kli na nový rozvrh?\nVe skalách hnízdil v{ý}r.\nV potoku se vytvořil vodní v{í}r.\nMaminka uv{i}la věneček z květin.\nNa rubu pohlednice v{y}piš adresu.\nMalá kráva začala přežv{y}kovat trávu.\nU plotu stál v{y}soký strom.\nPo návratu jsem se přiv{í}tal se sousedy.\nVečer si můžeme přečíst příběh o v{í}le.\n@Vyjmenovaná a příbuzná slova po Z\nZavolej mi prosím brz{y} po návratu.\nČerstvé pečivo vonělo a Honza se olízl jaz{y}kem.\nPan učitel nás poz{ý}val na výstavu.\nV létě jsme navštívili Ruz{y}ni.\nDěda vyprávěl, že přijdou brz{i}čko.\nMalíř si na výstavu přinesl ciz{í} obrazy.\nDomluvili jsme se na z{í}tra.\nNa nádraží stál turista s ciz{i}ncem.\nNa sjezdovku si vzal z{i}mní bundu.\nPetr z{í}skal první místo v recitaci.\n@Koncovky podstatných jmen: i/y/í/ý\nCestou jsme obdivovali motýl{y}.\nNad hlavami nám kroužili orl{i}.\nLesníci označil{i|Shoda přísudku s podmětem} zdravé strom{y}.\nVydali jsme se po vyznačených trasách s dobrými mapam{i}.\nNakoupili jsme zásob{y} na celý týden.\nPodél cest{y} rostly šípky.\nNa oběd jsme dělali brambor{y} na másle.\nDěti obdivovaly barevné páv{y}.\nNa zahradě byli dva páv{i}.\nV lese jsme zahlédli dva holub{y}.\nNad střechami kroužili holub{i}.\nPo suchém období jsme zalévali záhon{y}.\nU rybníka jsme pozorovali vážk{y}.\n@Koncovky přídavných jmen: i/y/í/ý\nPo chodbě proběhli rychl{í} běžci.\nNov{ý} sešit si podepiš na první stránce.\nNov{í} žáci dostali rozvrh od třídní učitelky.\nSiln{ý} vítr shodil květináč.\nJejí ps{í} kamarád čekal u dveří.\nDěti si oblíbily ryb{í} polévku.\nV hale stál velk{ý} model letadla.\nZe dvora se ozval hlasit{ý} smích.\nPod střechou bylo vidět vlaštovč{í} hnízdo.\nNetrpěliv{í} cestující se rozhlíželi po nástupišti.\n@Shoda přísudku s podmětem\nVčely létal{y} kolem kvetoucích stromů.\nChlapci vyběhl{i} na hřiště.\nKoťata usnul{a} na teplé dece.\nVýletníci stál{i} u mapy.\nLodě připlul{y} do přístavu.\nHříbata se proháněl{a} na louce.\nDěti si hrál{y} na zahradě.\nPapírové draky odnesl{y} prudké poryvy větru.\nStoly a lavice se leskl{y} čistotou.\nBabička a dědeček připravil{i} svačinu.\nPřed domem rozkvetl{y} žluté tulipány.\nNa písku zůstal{y} mokré stopy.\nOkna se při bouřce prudce otevřel{a}.\n@Mě / mně\nPočkej na {mě} před vchodem.\nPřijď ke {mně} po vyučování.\nNa výletě na {mě} nezapomněli.\nKvůli {mně} už nemusíš čekat.\nViděl jsi {mě} včera na hřišti?\nMluvili o {mně} také na schůzi?\nBeze {mě} prosím neodcházejte.\nTen svetr patří {mně}, ne sestře.\nVšichni se na {mě} otočili.\nVe škole se {mně} dnes dařilo lépe než včera.\nU {mě} doma máme velkou knihovnu.\nTo {mě} opravdu překvapilo.\n@Bě/bje, vě/vje, pě, mě/mně\nOdpoledne jsme ob{je}vili tajnou cestu k řece.\nNa zahradě krásně kvetly p{ě}nišníky.\nPřed ob{ě}dem si umyj ruce.\nVedle domu je úzký v{je}zd.\nRodiče se b{ě}hem výletu neztratili.\nZp{ě}v ptáků nás brzy ráno probudil.\nAutorka napsala napínavý příb{ě}h.\nJeho nápad všechny přítomné překvapil a v{ě}děli jsme, že ho zkusíme.\nNakonec vypravěč zapom{ně}l na nejdůležitější větu.\nÚsm{ě}v jí vydržel celý den.\nVlhký mech byl m{ě}kký na dotek.\n@S/Z na začátku slov\nRáno jsme {s}metli listí z chodníku.\nNa konci porady jsme {s}hrnuli hlavní body.\nSvíčku jsme před odchodem {z}hasli.\nPes se {s}choval pod stůl.\nVýsledek ho {z}klamal.\nLékař nám ukázal, jak {z}klidnit dech.\nŽáci se {s}eběhli k oknu.\nSložil papír a {s}lepil dva okraje.\nHluk nás všechny {z}nepokojil.\nPřed projekcí jsme {z}tmavili učebnu.\n{S}trhl z krabice starý štítek.\nNa zimu poctivě {s}kladovali jablka v chladném sklepě.\n@Ú/U/Ů\nDostali jsme nový {ú}kol na doma.\nKolem nich stál hlouček kl{u}ků.\nZa dlouhou práci sklidil {ú}spěch.\nV poledne se všichni vydali dom{ů}.\nZa lesem vedlo několik r{ů}zných stezek.\nV polovině schodů mě přepadla {ú}nava.\nVčera jsem koupila květiny a dvě r{ů}že.\nZ textu jsme vypsali krátký {ú}ryvek.\nNa verandě stál nový st{ů}l.\nHned po práci šla na sch{ů}zku.\nZ okna je dobrý výhled na pr{ů}jezd.\nDnes dopoledne zavolám na {ú}řad.\n@Vyjmenovaná a příbuzná slova po P\np{ý}cha předchází pád\ntrn mě p{í}chá do prstu\nvčela sbírá p{y}l\npo tréninku p{i}l vodu\nnetop{ý}r visel hlavou dolů\nslep{i}ce zobala zrní\np{í}sek mezi prsty\np{y}tel plný brambor\nzáhon zarostl p{ý}rem\np{i}la na dřevo\nvčely op{y}lují květiny\np{í}šeme přání babičce\nkůň má odřený p{y}sk\np{i}sklavý hlas myšky\ntřp{y}tivé ozdoby na stromku\np{í}šťalka rozhodčího\nklop{ý}tl o kořen\np{i}lný jako včela\nčertí kop{y}to\nnap{í}navý příběh o pokladu\nod p{i}ly odlétaly p{i}liny\np{ý}řil se rozpaky\nzp{y}toval svědomí\nzp{í}vala ve školním sboru\nna louce vyrostla p{ý}chavka\nvyp{i}j sklenici vody\np{í}chnutá duše u kola\np{y}tlák nastražil v lese past\nčep{i}ce s bambulí\np{ý}šnil se novým kolem\nslep{ý}š se schoval pod kámen\np{í}smeno na začátku věty\npes zap{í}sknutí neslyšel\nodp{y}kal si trest\np{i}chlavé jehličí smrku\nptakop{y}sk plave v řece\np{i}hy na nose\nneklop{ý}tej přes práh\np{í}skoviště na školním dvoře\np{y}lová zrnka pod mikroskopem\np{í}le se vyplatila\np{y}tlíček levandule\nslep{í}š roztrženou obálku?\nna hladině se třp{y}til led\np{i}jeme mátový čaj\np{í}sčitá pěšina k rybníku\nkůň zaklapal kop{y}ty\np{ý}cha mu stoupla do hlavy\np{í}chnout se o trn\nv p{y}tli se schovalo kotě\nkap{i}tán zvedl kotvu\nna zahradě vytrháváme p{ý}r\ndop{i}sy od babičky\np{y}tlácká past\np{í}skat si cestou domů\nna hladině se zatřp{y}tila rybí šup{i}na\np{í}sař namočil brk do inkoustu\np{y}tel od brambor posloužil jako převlek\np{i}lník na nehty\nzáp{i}s do třídní knihy\nkůň otiskl kop{y}to do bláta\np{í}skot z tribuny\nrozčep{ý}řené vrabčí peří\nOdsouzený p{y}kal za své činy.\nJá se schovám a ty teď budeš p{i}kat.\np{ý}cha mu nedovolila přiznat chybu\nsp{i}sovatel podep{i}soval knihy\nna pěšině zůstaly otisky kop{ý}tek\nup{í}jel čaj z hrnku\nna listech se třp{y}tila rosa\np{í}chla se jehlou do prstu\npes zvedl p{y}sk a ukázal zuby\nna jahodách jsme našli slep{ý}še\np{y}l se zachytil na včelích nožkách\np{i}l vodu přímo z pramene\nslep{í}š mi pap{í}rového draka?\nup{í}r prý p{i}je krev\np{í}sečná bouře na poušti\nna půdě viseli netop{ý}ři\nšp{i}čka tužky se ulomila\nodp{y}kává si trest\npop{í}navá rostlina obrůstá plot\nprincezna se p{y}šnila zlatou korunou\np{í}smena se nevešla na řádek\np{y}tlík kuliček se rozsypal po zemi\np{i}ráti zahlédli na obzoru loď\nteplý p{í}sek mě pálil do chodidel\nklop{ý}tala v příliš velkých botách\np{í}seň měla tři sloky\np{i}lot ohlásil přistání\n@Velká a malá písmena\nBydlíme v {P}řerově.\nNavštívili jsme {p}řerovskou knihovnu.\n@Tvary slov – výběr\nDívala se na mě modrýma {očima}.\nSíť s velkými {oky} se protrhla.";
+const writingBank="@Celá slova a spojení – psaní\nVidím to na vlastní {oči}. (oko)\nDívala se na mě unavenýma {očima}. (oko)\nSíť s velkými {oky} se protrhla. (oko)\nUmyl si obě {ruce}. (ruka)\nZatleskal oběma {rukama}. (ruka)\nPes zastříhal oběma {ušima}. (ucho)\nDítě sedělo na zemi s {bosýma nohama}. (bosá noha)\nPřidržela tác {oběma rukama}. (obě ruce)\nNa návsi rostly dvě {staré lípy}. (stará lípa)\nŠli jsme mezi {vysokými stromy}. (vysoký strom)";
+const approvedBank="@Vyjmenovaná a příbuzná slova po B\nchtěla b{ý}t veterinářkou\no půlnoci začnou b{í}t hodiny na věži\nb{y}dlíme v domě se zelenými okenicemi\nna obloze se objevil b{í}lý mrak\nzáhon zarostl b{ý}lím\nmalíři b{í}lí stěny v tělocvičně\nrab{í}n vyprávěl příběh\npo večeři dopijeme zb{y}tek čaje\nb{ý}k se pásl za ohradou\nna hodině b{i}ologie jsme zkoumali mech\nnab{y}l dojmu, že je v domě sám\nnab{i}l baterii do fotoaparátu\nrytíři dob{y}li hrad po dlouhém obléhání\nnech dob{í}t baterii v elektrokole\ndo sb{í}rky přib{y}la vzácná mince\npřib{i}l prkno k plotu\nna mezi vykvetly léčivé b{y}liny\nv b{i}atlonu se závodí na lyžích a střílí na terč\ndřevěné b{i}dlo pro slepice\npomohli rodinám najít nové b{y}dlo\ndobrodružství začalo jednoho ob{y}čejného rána\nob{i}lné klasy se ohýbaly ve větru\nkob{y}la se držela blízko hříběte\nv sadu kvetou b{í}lé jabloně\nb{y}strý pes rychle pochopil povel\nzávodníci ob{í}hali kužely na hřišti\nb{y}t v podkroví má malé okno\nsrdce jí b{i}lo jako o závod\nkupec nab{y}l velkého majetku\nsolární panel nab{í}jí akumulátor v karavanu\notázku odb{y}l jediným slovem\nvěžní hodiny odb{i}ly poledne\nb{ý}valá pošta slouží jako knihovna\npři slavnostním průvodu zněly b{i}cí nástroje\nke stádu dob{y}tka se blížil pastevec\nv pekárně rozb{i}li vejce do mísy\nu školy založili b{y}linkovou zahrádku\nna okraji lesa stála b{í}lá kaplička\nv safari jsme zahlédli stádo b{i}zonů\nub{y}lo vody v zahradním jezírku\nob{y}vatelé domu se sešli na dvoře\nvystoupit na nejvyšší horu b{y}la jeho velká amb{i}ce\nna svačinu si rozkrájel b{í}lou ředkev\nstará chalupa je stále ob{y}vatelná\ndo vývaru přidala b{y}linky\nkůň se při skoku dotkl b{i}dla\nkoupil si nový b{y}t\ndlouho vyb{í}ral dárek pro sestru\nzvonek přib{i}li na dřevěnou branku\ndo rodiny přib{y}l nový člen\nz malého nápadu vznikl neob{y}čejný projekt\nb{í}lé pruhy na přechodu už skoro nejsou vidět\nštěně se zab{y}dlelo v novém pelíšku\npři sklizni ob{i}lí pracoval kombajn až do večera\nzb{y}ly nám dva lístky do kina\ntruhlář ob{i}l truhlu plechem\ndo pokoje přivezli nový náb{y}tek\nk provazu přivázali b{í}lou stužku\nve výběhu běhal mladý b{ý}ček\nv pohádce žil švec v b{í}dě\nz ob{y}čejné krabice vyrobili domeček pro panenky\nna b{i}cí hraje od první třídy\nb{ý}vá knihovna otevřená až do večera\nna tmavém svetru zůstala b{í}lá skvrna od mouky\nstatkář zahnal dob{y}tek do ohrady\nv čítárně mají ilustrované vydání B{i}ble\nplot natřeli nab{í}lo\nměsto vybudovalo nové sídliště pro své ob{y}vatele\nv nádrži postupně ub{ý}vá vody\npo schodech vyb{í}hal vždy po dvou\nb{y}strý zrak mu pomohl zahlédnout v trávě klíče\nrozb{i}tý talíř skončil v koši\nob{y}tná část domu má vlastní vchod\nsilný vítr ohnul stébla ob{i}lí\npřes noc se mu vyb{i}l telefon\nb{ý}lí vytrhli i s kořeny\npotrava obsahuje b{í}lkoviny\nv B{y}střici pod Hostýnem začíná náš výlet\nza svítání už b{y}l vzhůru\n@I/í a y/ý po F\nna hodině f{y}ziky jsme zkoušeli, co přitahuje magnet\nvečer jsme se dívali na dobrodružný f{i}lm\nstěhování nábytku je f{y}zicky náročné\npod stromem vykvetly f{i}alky\nstrejda mi ukázal f{í}gl, jak rozvázat utažený uzel\npo úrazu kolene začala chodit na f{y}zioterapii\nna plakát napsala datum modrým f{i}xem\nna výlet si přibalil sušené f{í}ky\nnáš tým postoupil do f{i}nále\nv matematice jsme porovnávali dva graf{y}\npřed závodem si zlepšila f{y}zičku pravidelným během\npři úklidu vyměnil f{i}ltr ve vysavači\nna šachovnici chyběly dvě f{i}gurky\nk obědu jsme měli rybí f{i}lé s bramborami\nna zahradě jim roste f{í}kovník\nmístní f{i}rma vyrábí dřevěné hračky\nšvestku vybarvila f{i}alovou pastelkou\ndelf{í}n vyskočil nad hladinu\ndo sešitu jsme si zapsali def{i}nici trojúhelníku\nf{y}zik nám vysvětlil, proč se duha objeví po dešti\nbrankáře překvapil jednoduchou f{i}ntou\nvyměnila papírový f{i}ltr v kávovaru\nk nedělní snídani otevřeli f{í}kový džem\nna f{i}lmovém festivalu promítali i krátké pohádky\njednoduchý f{y}zikální pokus zvládneme i doma\nturnaj vyvrcholil f{i}nálovým zápasem\ntenisky si vybrala ve f{i}alové barvě\nv dílně si vyrobili dřevěné f{i}gurky do hry\nranní běh mu pomáhá udržet si f{y}zickou kondici\ntento týden přišlo of{i}ciální potvrzení přihlášky\nu šatny si přečetli krátký prof{i}l hostujícího trenéra\nna zkoušce f{i}lharmonie sledovali dirigenta\n@Vyjmenovaná a příbuzná slova po L\nna zahradě kvetla l{í}ska\npo rybníce plavala l{y}ska s bílou skvrnou na čele\nbabička začala ml{í}t mák na koláč\nu potoka stojí starý ml{ý}n\npři běhu ho rozbolelo l{ý}tko\npacient musí spol{y}kat tabletu a zapít ji vodou\nV posteli mám dva pl{y}šáky.\nkocour se l{í}sal k návštěvě\npod kůrou stromu je l{ý}ko\nzačalo prudce l{í}t\nV dálce se zabl{ý}sklo.\nna koncertě jsme sl{y}šeli housle i flétnu\npři vyprávění se rozvzl{y}kala\nna sjezdovku si půjčil l{y}že\nnepl{ý}tvej pitnou vodou\nčas při hře rychle upl{y}nul\nnové pl{y}šové štěně dostalo červený obojek\nna skalnatém kopci vyčníval l{y}sý vrchol\nl{í}stek do kina si schoval do kapsy\nnerad l{í}že zmrzlinu, raději ji jí lžičkou\nv kuchyni máme pl{y}nový sporák\nl{i}pové květy provoněly celou ulici\npři pol{y}kání ji bolelo v krku\nvečer jsme sl{ý}chali houkání sovy\ntřpytky se ve světle lampy bl{ý}skaly\nv zimě jezdíme l{y}žovat do Jeseníků\npo setmění z lesa vylezla l{i}ška\nlesníci našli pod kůrou l{ý}kožrouta\nna kompostu lezli po listech sl{i}máci\nv novém pokoji visí pl{y}šový závěs\nl{í}čil kamarádům, co se stalo na výletě\nna hlavě měl malou l{y}sinu\nl{í}bil se jí obrázek na obálce\nmísto odpovědi se ozval tichý vzl{y}k\npřed výletem jsme si prohl{í}dli mapu\nl{y}žaři čekali u vleku\nv horku rychle spotřebovali pět l{i}trů vody\nstarý ml{y}nář nasypal zrní do násypky\npes hltavě pol{y}kal kousky masa\nna plotně se vařil čaj z pel{y}ňku\nv dálce jsme usl{y}šeli štěkot\nz balíčku vypadl malý pl{y}šový medvěd\nkočka si ol{í}zla tlapku\nvyměnil pl{y}novou bombu\nz l{i}stů stromů kapala voda\nkočka l{í}zala mléko z misky\npřes zavřené dveře nesl{y}šel zvonění\nbl{í}ží se konec školního roku\npřed závodem si namazal l{y}že voskem\nna kompostu se objevil velký sl{i}mák\nve třídě nepl{ý}tváme papírem\nna výlet jsme si vzali l{i}tr vody\nk vaření používáme zemní pl{y}n\nv lese jsme našli l{i}ščí stopu\nna chodbě se bl{ý}skala naleštěná podlaha\ndo čaje dala plátek citronu a l{i}pový med\no přestávce si l{i}stovala časopisem\nod prázdnin upl{y}nul už měsíc\nl{i}dé čekali před vchodem do divadla\nmalý bratr se bál spol{y}kat pilulky\nv obchodě prodávali l{i}monádu bez cukru\njako malá ráda sl{ý}chávala pohádky od dědy\npod lavicí našli zapomenutý l{í}stek s úkolem\nna lavičce si promasíroval bolavé l{ý}tko\nzelený kabát spl{ý}val s listím\nna levé straně ulice jsou l{i}chá čísla domů\npři vyšetření stiskni tlačítko, jakmile usl{y}šíš tón\nv zimě si zapínám kabát až k l{í}mci\npři vyprávění vtipu se zal{y}kal smíchem\nchladný vzduch jí naplnil pl{í}ce\ni po letech opl{ý}vá energií\ndvojčata se l{i}šila barvou očí\nv půjčovně si vybrala l{y}žařské boty\nvlak odjíždí z druhé koleje v l{i}chou hodinu\ndříve se svítilo pl{y}novými lampami\nparkem se l{i}nula vůně rozkvetlých růží\nhladina jezera se v ranním slunci bl{ý}skala\ncelou cestu sl{y}šeli jen šumění lesa\nkolem ohrady rostla l{i}pová alej\nstroj má pl{y}nulý rozjezd\nz l{i}stového těsta upekli štrúdl\npři dlouhém výstupu ho začala bolet obě l{ý}tka\n@Vyjmenovaná a příbuzná slova po M\npo večeři budu m{ý}t nádobí\nzítra budeme m{í}t po škole trénink\nm{y} už jsme úkol odevzdali\npůjčíš m{i} pravítko?\nv trávě se schovala polní m{y}š\nna okenním skle seděl drobný hm{y}z\nv odpovědi se zm{ý}lil\nna pohlednici napsal m{i}lý vzkaz\nauto dostalo na náledí sm{y}k\nvítr rozfoukal chm{ý}ří pampelišek\nkvůli stavbě silnice začali m{ý}tit les\nvlak m{i}nul opuštěnou zastávku\nm{ý}val má kolem očí tmavou masku\nklíče ležely na jiném m{í}stě\nm{ý}dlo vonělo po levanduli\num{í} zahrát jednoduchou melodii\nkrátce se zam{y}slel a pak zvedl ruku\nřidiči kamionů platí m{ý}to\nv m{í}se zůstalo pár třešní\nz rukou sm{y}la bláto\ntáta um{y}l auto před garáží\no přestávce si házeli m{í}čem\nčetli jsme pohádku o m{y}ším králi\nsm{í}m si půjčit tvůj sešit?\nkovář rozdm{ý}chal oheň v kovárně\nz rukávu si smetl sm{í}tko\nv Litom{y}šli jsme navštívili zámek\nm{i}nulý týden jsme byli na horách\ndům stojí uprostřed m{ý}tiny\nna nádraží se m{í}jeli lidé s kufry\nvym{ý}šlí názvy pro nové hry\nv létě ráda pije m{i}nerálku s citronem\npři opravě kola m{i} om{y}lem podal špatný klíč\nplachta se ve větru sm{ý}kala po zemi\nv továrně vyrábějí prům{y}slové roboty\ntěsto vym{í}chala dohladka\nnesm{y}slná výmluva nikoho nepřesvědčila\nu stánku s jídlem se ochom{ý}tal zvědavý pes\nna okraji stezky zahlédla drobného hm{y}zího lezce\nna řece byla za soumraku m{í}rná mlha\nnad um{y}vadlem visí zrcadlo\nza dvě m{i}nuty odjíždí autobus\nnapadla ji zajímavá m{y}šlenka\nvýstava je m{i}mo hlavní budovu\nšpinavé hrnky dal do m{y}čky\nsm{í}chala modrou a žlutou\nm{y}slivec v zimě doplňoval krmelec\nbratr se naučil zam{í}chat karty\nspletl si dveře, byla to m{ý}lka\nna rohu ulice prodávají m{í}chanou zmrzlinu\nna louce jsme pozorovali různé druhy hm{y}zu\nz vedlejšího pokoje se ozval sm{í}ch\nbrankář si připomněl, že musí m{y}slet i na odražené m{í}če\nm{í}stní rybník\ndrobné m{y}šky našly pod kůlnou úkryt\npři čtení jsme si všímali, jak se mění m{í}sto děje\nnenech se zm{ý}lit obalem, uvnitř je jiná hra\npřed odchodem si nezapomeň um{ý}t ruce\nhouslista přejel sm{y}čcem po strunách\npo obědě zam{í}řili na hřiště\nkaždý krok si předem prom{y}slel\nna výstavě obdivovali m{i}niaturní vláčky\nna noc zam{y}káme branku\nrozdělili se o poslední m{i}sku jahod\nm{y}slivna stála na kraji lesa\npo obědě um{y}la talíře\nzávodník těsně m{i}nul kužel\npod lupou pozorovali hm{y}zí křídlo\nkluci hráli o přestávce m{í}čovou hru\nna bradě mu rostlo jemné chm{ý}ří\nm{i}nulý měsíc jsme nacvičovali divadlo\npřed spaním si přečetla pohádku o m{y}šce\nna m{í}rném svahu se dobře sáňkovalo\nnašla v textu překlep a om{y}l opravila\nm{i}ska se skutálela ze stolu\nz m{ý}dla zbyl jen tenký kousek\nna konci hodiny zbývala už jen m{i}nuta\nna základní škole m{í}vala samé jedničky\n@Vyjmenovaná a příbuzná slova po P\np{ý}cha předchází pád\ntrn mě p{í}chá do prstu\nvčela sbírá p{y}l\npo tréninku p{i}l vodu\nnetop{ý}r visel hlavou dolů\nslep{i}ce zobala zrní\np{í}sek mezi prsty\np{y}tel plný brambor\nzáhon zarostl p{ý}rem\np{i}la na dřevo\np{í}šeme přání babičce\nkůň má odřený p{y}sk\np{i}sklavý hlas m{y|Vyjmenovaná a příbuzná slova po M}šky\ntřp{y}tivé ozdoby na stromku\np{í}šťalka rozhodčího\nklop{ý}tl o kořen\np{i}lný jako včela\nčertí kop{y}to\nnap{í}navý příběh o pokladu\nod p{i}ly odlétaly p{i}liny\np{ý}řil se rozpaky\nzp{y}toval svědomí\nzp{í}vala ve školním sboru\nna louce vyrostla p{ý}chavka\nvyp{i}j sklenici vody\np{í}chnutá duše u kola\np{y}tlák nastražil v lese past\nčep{i}ce s bambulí\np{ý}šnil se novým kolem\nslep{ý}š se schoval pod kámen\np{í}smeno na začátku věty\npes zap{í}sknutí neslyšel\nodp{y}kal si trest\np{i}chlavé jehličí smrku\nptakop{y}sk plave v řece\np{i}hy na nose\nneklop{ý}tej přes práh\np{í}skoviště na školním dvoře\np{y}lová zrnka pod mikroskopem\np{í}le se vyplatila\np{y}tlíček levandule\nslep{í}š roztrženou obálku?\nna hladině se třp{y}til led\np{i}jeme mátový čaj\np{í}sčitá pěšina k rybníku\nkůň zaklapal kop{y}ty\np{ý}cha mu stoupla do hlavy\np{í}chnout se o trn\nv p{y}tli se schovalo kotě\nkap{i}tán zvedl kotvu\nna zahradě vytrháváme p{ý}r\ndop{i}sy od babičky\np{y}tlácká past\np{í}skat si cestou domů\nna hladině se zatřp{y}tila rybí šup{i}na\np{í}sař namočil brk do inkoustu\np{y}tel od brambor posloužil jako převlek\np{i}lník na nehty\nzáp{i}s do třídní knihy\nkůň otiskl kop{y}to do bláta\np{í}skot z tribuny\nrozčep{ý}řené vrabčí peří\np{ý}cha mu nedovolila přiznat chybu\nsp{i}sovatel podep{i}soval knihy\nna pěšině zůstaly otisky kop{ý}tek\nup{í}jel čaj z hrnku\nna listech se třp{y}tila rosa\np{í}chla se jehlou do prstu\npes zvedl p{y}sk a ukázal zuby\nna jahodách jsme našli slep{ý}še\np{y}l se zachytil na včelích nožkách\np{i}l vodu přímo z pramene\nslep{í}š mi pap{í}rového draka?\np{í}sečná bouře na poušti\nna půdě viseli netop{ý}ři\nšp{i}čka tužky se ulomila\nodp{y}kává si trest\npop{í}navá rostlina obrůstá plot\nprincezna se p{y}šnila zlatou korunou\np{í}smena se nevešla na řádek\np{y}tlík kuliček se rozsypal po zemi\np{i}ráti zahlédli na obzoru loď\nteplý p{í}sek mě pálil do chodidel\nklop{ý}tala v příliš velkých botách\np{í}seň měla tři sloky\np{i}lot ohlásil přistání\n@Vyjmenovaná a příbuzná slova po S\nkrajíc chleba se s{ý}rem\nkotě s{y}čelo na psa\npřes{í}vá mouku přes s{í}to\ns{ý}ček zahoukal ze stodoly\nlampy na s{í}dlišti se rozsvítily\ns{y}rové těsto ještě neochutnávej\nna lavičce zůstala s{í}ťovka\npřis{y}p do těsta trochu mouky\npo večeři už byl s{y}tý\nna kopci je s{i}lný signál\nvenku je dnes s{y}chravo\nsklep voněl po s{i}rupu z malin\ns{ý}korky se střídaly u krmítka\ndorazila zás{i}lka s knihami\nv s{ý}pce skladují obilí\nrozsvítila se kontrolka s{i}gnalizující poruchu\nprádlo venku rychle us{y}chá\nvečer se nám po výletě dobře us{í}nalo\nna výlet vyrazil s mladším s{y}nem\npo válce zůstal s{i}rotkem\ntěstoviny se s{ý}rovou omáčkou\ns{í}ra má žlutou barvu\nnas{y}pal zrní s{ý}korkám\nna jaře budeme s{í}t hrách\nhad hlasitě zas{y}čel\ns{i}vé peří holuba (sivá – šedivá barva)\nmrkev jím i s{y}rovou\nza vesnicí stojí obilné s{i}lo\nk večeři si dal olomoucké s{y}rečky\nochutnala domácí bezový s{i}rup\npos{y}p koláč moučkovým cukrem\nve větru se chvěly listy os{i}ky\nhladové kotě se konečně nas{y}tilo\npo nemoci postupně zes{í}lil\nv mrazu vozovku pos{y}pali solí\nbublinky v s{y}cené minerálce\nu lesa stojí os{i}řelá chalupa\nv krabičce zbyly tři s{i}rky\nze s{y}rovátky připravili nápoj\nz trávy se ozval hadí s{y}kot\npodél s{i}lnice vysázeli stromy\ns{y}pký sníh se nehodí na koulování\nna oslavu přijel i můj s{y}novec\nvítr nabíral na s{í}le\ndědeček kos{i}l trávu na louce\npřed pečením pros{í}t mouku\npos{y}pat jablka skořicí\nkorálky se rozs{y}paly po podlaze\ns{i}lonová šňůra na prádlo\ntleskali jsme v koncertní s{í}ni\nmluvčí popsal s{i}tuaci na místě\npři výslovnosti s{y}kavek si dávej pozor\nteplá polévka nás zas{y}tila\nus{i}lovně hledal správné řešení\npři hře s{i}muloval zranění\nmiminku dali do tašky dětský zás{y}p\nvečer nás ukolébalo tiché s{í}pání starých kamen\nna dort nas{y}pala čokoládové hoblinky\nna okno připevnili s{í}ťku proti hmyzu\nvyfotil s{ý}čka sedícího na plotě\nna šachovnici zůstaly dvě s{i}lné figury\nnastrouhala s{y}rové brambory\nz pytlíku vys{y}pala mouku do mísy\nna chodbě se rozsvítilo s{i}gnální světlo\ns{ý}rové tyčinky k polévce\npo běhu se mu vrátila s{í}la do nohou\nstarou krabici našli v bývalé s{ý}pce\nučitel přes{í}dlil z města na venkov\nv s{i}lonkách jí utíkalo oko\ntatínek nese s{y}na na ramenou\nvys{y}p koš do popelnice\nze stadionu se ozýval s{i}lný potlesk\nna talíři zbyl poslední kousek s{ý}ra\npo závodě mu nezbyly s{í}ly\nvločky nas{y}pala do jogurtu\nz okna radnice se ozvala s{i}réna\nz podzimní oblohy padal s{y}chravý déšť\nv rohu akvária ležel s{y}pký písek\nna hladině rybníka se přemnožily s{i}nice\npřinesl s{y}novi knihu z knihovny\ns{y}tě modrá obloha\nrybáři vytáhli s{í}ť z vody\npři bouřce nám zeslábnul s{i}gnál\npo výletě nás zas{y}tila hustá polévka\nkronika vypráví o založení s{i}rotčince\nz nabídky si vybral s{ý}rovou pizzu\nprvní osadníci os{í}dlili údolí řeky\npři otevření lahve se ozvalo krátké zas{y}čení\ns{i}lák zvedl těžkou činku\ns{y}pač vyjel na zasněžené silnice\n@Vyjmenovaná a příbuzná slova po V\nza soumraku se ozval v{ý}r\npod jezem se točil vodní v{í}r\npes začal v{ý}t, když zaslechl sirénu\nna louce jsme se učili v{í}t věnečky ze sedmikrásek\nděti na kolotoči v{ý}skaly radostí\nbabička ho v{í}skala ve vlasech\nv{y}dra plavala podél břehu\nobraz v{i}sel nad psacím stolem\nna chodbě se strhl pov{y}k\nkovář rozpálil železo ve v{ý}hni\nna v{í}kend hlásí slunečné počasí\ntrvalo jí týden, než si zv{y}kla na nové brýle\npod botami křupal sníh a foukal studený v{í}tr\nv{y}soký plot vrhal stín na záhon\nv{í}těz závodu dostal medaili\nv{ý}tahem vyjeli do pátého patra\nkdyž začne bouřka, zav{í}ráme okna\nkoza přežv{y}kovala seno\npřečti si v{i}sačku a najdeš velikost trička\nv{y}právěla nám o cestě do hor\nz okna jsme v{i}děli srnu\nze skříně v{y}ndala čistý ubrus\nna stůl položil dvě v{i}dličky\nzkoušeli, jak v{y}soko doletí papírový drak\nzralé v{i}šně jsme dali do koláče\nze šatny v{y}běhl na hřiště\nodv{í}jela přízi z klubka\nuznal svou v{i}nu\nna chodníku se v{y}hnul kaluži\nna šroubu je poškozený záv{i}t\nv{i}klal se mu mléčný zub\ncestou domů v{y}zvedl zásilku\npo čase si zv{y}kli na hluk z ulice\npři hodině nesmíš žv{ý}kat\nna stole rozv{i}nul srolovanou mapu\nprvní v{ý}let o prázdninách\nnový dům v{y}rostl na místě staré továrny\nna plotně se vařil čaj a konvice začala hv{í}zdat\nna návsi hasiči v{y}hlásili poplach\nna úbočí kopce rostla v{i}nná réva\nv tělocvičně v{y}šplhal po laně až ke stropu\nhosty přiv{í}tali u vchodu\nochutnala neobv{y}klou příchuť zmrzliny\nv{y} dva už máte hotovo?\nprosím, v{y}kejte mi\nod léta pov{y}rostla o tři centimetry\nnav{i}nula provázek na cívku\nhledali v{i}níka nehody\nv{í}ko krabice nedoléhalo\npřed zimou v{y}pustili vodu z bazénu\nv muzeu otevřeli v{ý}stavu hraček\nzv{í}ře se schovalo mezi kameny\npřed spaním si v{y}čistila zuby\nmezi poli se v{i}nula úzká cesta\nsv{í}čka na stole dohořela\nna v{ý}kresu chyběl podpis\nv{y}stříhala obrázky z časopisu\nteta v{i}dí bez brýlí jen na blízko\nu studánky tančila v{í}la\nna rohu ulice stojí stará v{i}la\ndnes máš v{ý}jimku a můžeš zůstat vzhůru déle\nv{i}chr v{y}vrátil starý smrk\nzměřili v{ý}šku dveří\njako dítě byl hubený jako v{y}žle\nze hřiště se ozýval v{ý}skot\npřes v{i}deohovor jsme mluvili s babičkou\nsestřenice v{y}hrála turnaj\nvlak do V{y}škova odjíždí ze druhé koleje\nna chodbě se ozvalo tiché zav{y}tí\nměsíc zaléval zahradu bledým sv{i}tem\nve škole v{y}hlásili sbírku knih\nza humny se v{i}ne potok\nna mapě si označili v{ý}chozí bod trasy\nkočka přimhouřila v{í}čka\nzv{y}knul si vstávat bez budíku\nz komína se v{i}nul tenký proužek kouře\npři v{ý}padku proudu se zastavily hodiny\n@Vyjmenovaná a příbuzná slova po Z\nna výlet jsme vyrazili brz{y} ráno\nk chatě dorazíme už brz{i}čko\npo horkém čaji ho pálil jaz{y}k\nštěně začalo únavou z{í}vat\njak se naz{ý}vá nejdelší řeka v Česku?\nz{í}tra máme první hodinu dějepis\nze zahrady se oz{ý}val dětský smích\nna bundě se rozbil z{i}p\npřihlásila se na jaz{y}kový kurz\nna z{i}mním stadionu trénují mladí hokejisté\nRuz{y}ně je část Prahy\nv běhu z{í}skala stříbrnou medaili\nvyz{ý}vám tě na odvetu v šachu\nprohlíželi si dvojjaz{y}čný slovník\nvečer ji přepadla z{i}mnice\nkteré cizí jaz{y}ky se učíš ve škole?\nbylo příliš brz{y} na večeři\nna obalu bylo napsáno, že baterie obsahuje z{i}nek\nvyzkoušeli jsme jaz{y}kolam o třech stech třiceti třech stříbrných stříkačkách\npřez{i}mujeme tady až do jara\nv z{i}mě se brz{y} stmívá\nciz{i}nci se zeptali na cestu k nádraží\nstaří Řekové při obřadech vz{ý}vali bohy\npřed odchodem si zapni z{i}p u batohu\nz chodby se oz{ý}valy kroky\nz přírodopisu z{í}skal plný počet bodů\njaz{y}kovědec zkoumal rozdíly mezi nářečími\npo z{i}mních prázdninách se vrátili do školy\ndítě vyplázlo jaz{y}k na svůj odraz v zrcadle\nna obrovskou mýdlovou bublinu z{í}rala s otevřenou pusou\nuž týden se neoz{ý}vá\nv ciz{i}ně ochutnali jídla, která doma neznali\nvyz{ý}vali diváky, aby hlasovali pro svého favorita\njaz{ý}ček vah se pomalu ustálil\nvýtěžek bazaru věnovali nez{i}skové organizaci\nzavolej mi co nejdřív, budu mít brz{y} trénink\nmedvěd se uložil k z{i}mnímu spánku\nmístní naz{ý}vají ten kopec Čertovým vrchem\nz{í}tra odjíždíme brz{y} ráno\nbrz{y} po obědě vyrazili domů\npřed spaním si z{i}mní čepici položil na boty, aby ji ráno nezapomněl\nz dílny se oz{ý}vá klepání kladiva\nz{i}sk z prodeje limonády darovali útulku\npři rychlém čtení se mu pletl jaz{y}k\nplot je z plechu potaženého z{i}nkem\nnenaz{ý}vej ho tou přezdívkou, nemá ji rád\nna výletě potkali skupinu ciz{i}nců\nvyz{ý}vavým tónem se ho zeptal, jestli si troufne na odvetu\ntažní ptáci se na jaře vracejí ze z{i}movišť\nna naučné stezce našli dvojjaz{y}čný nápis\nv lékárně koupila mast se z{i}nkem\nna jaře se večer jen tak brz{y} nesetmí\nkdyž se nudil, začal z{í}vat\nz chodby se oz{ý}valo zvonění telefonu\nz{í}skaný čas využila ke kontrole odpovědí\ndoma mluví jinak než ve škole a učí se používat spisovný jaz{y}k\nz{i}mní rukavice nechal ve školní šatně\nv jaz{y}kové učebně používáme sluchátka\nod rána z{í}ral do obrazovky\nhasiči vyz{ý}vali obyvatele, aby uvolnili průjezd\nna z{i}mní výpravu si přibalili termosku\nz{í}tra přinesu sešit s domácím úkolem\nuž je v pořádku a brz{y} se vrátí do školy\nprvní cenu z{í}skala naše třída\njaz{y}k se s dobou mění\nobchod měl v červnu vyšší z{i}sk než v květnu\ndo kapsy všili nový z{i}p\nz pracovny se oz{ý}valo cvakání kláves\npočkej chvilku, budu tam brz{i}čko\nz{í}vl tak hlasitě, až se ostatní otočili\ntahle výtvarná technika se naz{ý}vá koláž\ncelou z{i}mu krmili ptáky\nbrz{y} poté přestalo pršet a objevila se duha\nježek přez{i}muje v úkrytu\nbabička nikdy nežila v ciz{i}ně\nvyz{ý}vavě se na soupeře ušklíbl\nna špičku jaz{y}ka si dala zrnko soli\nna střechu použili poz{i}nkovaný plech\nrádi bychom z{í}skali víc času na přípravu\n@Velká a malá písmena\nvýlet do {P}řerova\nvýstava v {p}řerovském muzeu\nplavba po řece {B}ečvě\nsoutok dvou {ř}ek\nletní prázdniny na {M}oravě\nochutnávka {m}oravských koláčů\npřechod přes {K}rkonoše\nvýhled z {k}rkonošské rozhledny\nplavání v {J}aderském moři\no {V}ánocích\n{v}ánoční prázdniny\nprezident {Č}eské {r}epubliky\nna {P}ražském {h}radě\nevropská řeka {L}abe\ntúry po {B}eskydech\n{b}eskydská příroda\nmluví {f}rancouzsky a {r}umunsky\no {V}elikonocích\n{v}elikonoční pomlázka\n{A}meričané porazili {Š}védy\n{k}anadští hokejisté\n{N}obelova {c}ena za literaturu\nna {S}taroměstském {n}áměstí v {P}raze\nv {K}loboukách {u} {B}rna\nna mapě najdi {S}everní {l}edový {o}ceán\nvzkaz od {P}abla {P}icassa\nčlen {E}vropské {u}nie\ninformace z {Č}eské {t}iskové {k}anceláře\nsídlo {Č}eské {n}árodní {b}anky\ndopis na {M}inisterstvo {p}růmyslu a {o}bchodu\nz ulice {B}ratří {Č}apků\nv ulici 5. {k}větna\nnáš rod pochází z {P}odkrkonoší\nna severu {Č}íny\nk rajčatům přidej {b}alkánský sýr\nna {V}ítkově zvítězili {h}usité\n{d}ominikáni přišli do {P}rahy\nv {A}nglii se platí {l}ibrami\n{a}ngličtina je {g}ermánský jazyk\nzvítězili {R}akušané\nkurz {k}oruny vůči {e}uru\npoušť {G}obi leží také v {M}ongolsku\nve {V}lašimi je zámek\nposlední díl {H}vězdných {v}álek\n{M}ěsíc obíhá kolem {Z}emě\nna cestu nám svítil {m}ěsíc\njdou do {N}árodního {d}ivadla na {R}usalku\n{C}yril a {M}etoděj šířili {k}řesťanství\nsraz je na {n}áměstí {J}iřího {z} {P}oděbrad\n{U}ral je pohoří v {R}usku\nčtu {B}abičku od {B}oženy {N}ěmcové\nv parku před {m}ěstským {ú}řadem\nkostel {s}vatého {M}ikuláše\nodložil {F}oglarovu {Z}áhadu hlavolamu\nz Kolína {n}ad {R}ýnem\n{K}atalánsko leží na severovýchodě {Š}panělska\npravé {š}panělské ptáčky\nvyznamenání {Ř}ád {b}ílého {l}va\nvyhrál hodinky značky {P}rim\nsouhvězdí {V}elká {m}edvědice\nz ulice {B}ratří {Č}apků do ulice {V}lašimské\n{K}rokova dcera {T}eta\ncesta do {S}pojených {s}tátů {a}merických\ndopravce {Č}eská {p}ošta\npotvrzení vydá {M}ěstský {ú}řad {R}okycany\nna {T}řeboňsku je mnoho rybníků\nobraz {F}antomas od {J}osefa {Č}apka\nmezi městy vede {s}ilnice {p}rvní {t}řídy\ndirigent {R}afael {K}ubelík\npravé {b}alkánské sýry a {š}panělské olivy\nnositel {Ř}ádu {T}omáše {G}arrigua {M}asaryka\nparfémy firmy {A}rmani\npo vyučování půjdeme na {v}ánoční jarmark\nna koncertě zazněla {č}eská státní hymna\nv {K}atalánsku žijí {K}atalánci\nučíme se o {k}eltských zvycích\nvýlet do {D}olních {B}řežan\npohlednice z {K}olína {n}ad {R}ýnem\nmalíř pocházel ze {Š}panělska\n{C}horvati vyhráli turnaj\nna {c}horvatském pobřeží\ndědeček byl členem {S}okola\nnad polem kroužil {s}okol\npověst o {K}rokových dcerách\nvýlet do {N}ového {M}ěsta {n}a {M}oravě\nna zahradě rozkvetly {c}hryzantémy\nvýstava o životě {K}eltů\nna výletě jsme našli {k}eltskou minci\nVe {S}tarém {M}ěstě {u} {U}herského {H}radiště je {K}ovozoo.\nČlověk, který žije v {P}řerově, je {P}řerovan.\nv {p}řerovských ulicích\nobyvatelka {O}lomouce je {O}lomoučanka\nna {o}lomouckém nádraží\npřes {L}ipník {n}ad {B}ečvou\nvýhled z hradu {H}elfštýna\nřeka {M}orava protéká {O}lomoucí\npověst o kněžně {L}ibuši\nčetli jsme {S}taré {p}ověsti {č}eské\npohlednice z {Č}eského {K}rumlova\nprocházka po {K}arlově {m}ostě\nsraz na {V}áclavském {n}áměstí\nna {N}ový {r}ok jsme šli na procházku\ndo {n}ového {r}oku ti přeju hodně zdraví\npřečetli jsme si {M}alého {p}rince\nvýlet do {J}izerských {h}or\nprocházka po {j}izerských lesích\nna obloze jsme našli {M}alý {v}ůz\n@Velká a malá písmena s nápovědou\nNa nebi jsme pozorovali {V}elký {v}ůz. (název hvězdného obrazce)\nNa dvoře stál {v}elký vůz naložený senem. (obyčejný vůz)\nV sobotu jedeme do {P}řerova. (název města)\nNavštívili jsme {p}řerovské muzeum. (přídavné jméno od názvu města)\nLenka žije v Přerově, je to {P}řerovanka. (pojmenování obyvatelky města)\nNa výletě jsme přešli řeku {B}ečvu. (název řeky)\nPřes {ř}eku vede dřevěný most. (obecné pojmenování)\nLéto jsme strávili v {Ch}orvatsku. (název státu)\nK večeři jsme ochutnali {ch}orvatský sýr. (přídavné jméno od názvu státu)\nO {V}ánocích jsme navštívili babičku. (název svátků)\nPekli jsme {v}ánoční cukroví. (přídavné jméno od názvu svátků)\nNa {N}ový {r}ok jsme šli na procházku. (svátek 1. ledna)\nDo {n}ového roku ti přeju hodně zdraví. (celý nadcházející rok)\nV Praze jsme navštívili {N}árodní {d}ivadlo. (oficiální název divadla)\nZa školou stojí malé {d}ivadlo. (obecné pojmenování budovy)\nV knihovně jsem si půjčila {M}alého {p}rince. (název knihy)\nV pohádce se {m}alý princ ztratil v lese. (obecné označení postavy)\nZastavili jsme se v {L}ipníku {n}ad {B}ečvou. (víceslovný název města s předložkou uvnitř)\nSejdeme se na {n}áměstí {J}iřího {z} {P}oděbrad. (název náměstí se jménem panovníka)\nVe {S}tarém {M}ěstě {u} {U}herského {H}radiště je Kovozoo. (název města a upřesnění jeho polohy)\nNa mapě jsme našli {Ř}ím v {I}tálii. (město a stát)\nNa prázdniny jedeme do {N}orska. (název státu)\nKoupali jsme se v {B}alatonu. (název jezera)\nDojeli jsme až k {M}áchovu {j}ezeru. (název vodní plochy)\nVystoupili jsme na {R}ůžovou {h}oru. (název hory)\nNa dovolené jsme se koupali ve {S}tředozemním {m}oři. (název moře)\nNa výletě jsme překročili řeku {Ú}pu. (název řeky)\nČást prázdnin strávili na {Š}umavě. (název pohoří)\nNa zahradě kvetl {h}yacint. (obecné pojmenování květiny)\nPředstavení začíná na {n}áměstí {R}epubliky. (název náměstí)\nNa {K}arlově {n}áměstí jsme vystoupili z tramvaje. (název náměstí)\nKamarád bydlí v {J}indřišské {u}lici. (název ulice)\nSejdeme se na {n}áměstí {M}íru. (název náměstí)\nBaladu napsal {K}arel {J}aromír {E}rben. (jméno spisovatele)\nV pohádce se objevil kůň {J}urášek. (vlastní jméno zvířete)\nV lese se schoval loupežník {R}umcajs. (jméno pohádkové postavy)\nV hodině jsme četli o kněžně {L}ibuši. (jméno postavy z pověsti)\nTurnaj vyhráli {K}anaďané. (pojmenování příslušníků národa)\nVe škole se učíme {a}ngličtinu. (název jazyka)\n@Koncovky podstatných jmen: i/y/í/ý\nna plotě seděli dva kos{i}\nu krmítka jsme pozorovali kos{y}\nmezi strom{y} bylo vidět malé jezírko\nna větv{i} starého dubu visela houpačka\ns učitel{i} jsme se potkali před školou\nna dně údol{í} ležela mlha\nna pol{i} za vesnicí rostla kukuřice\nna vycházku šel se dvěma ps{y}\nlv{i} odpočívali ve stínu\nv zoo jsme pozorovali dva lv{y}\nv neděl{i} půjdeme na návštěvu\nv cíl{i} se potkal s ostatními závodníky\ns takovými pravidl{y} nesouhlasím\ndošli jsme až k hráz{i} rybníka\npřed budovou se zastavily autobus{y}\nna náměstí se slétli holub{i}\nu kašny krmil holub{y}\nnad záhonem poletovali motýl{i}\nv zahradě jsme pozorovali motýl{y}\ntrenér se vyfotil s vítěz{i} závodu\nmezi křesl{y} stál nízký stolek\nvrátili se domů se dvěma pytl{i} písku\npod vysokými topol{y} stála lavička\nděti si hrály pod rozkvetlými lipam{i}\nna chodbě u pokladny našel peněženku s peněz{i}\nzavolala žáka k tabul{i}\nv pohádce vyprávěli o král{i}, který ztratil korunu\nu pasu měl toulec se šíp{y}\npo prohlídce jsme se rozloučili s průvodc{i}\nna zem{i} ležela roztržená obálka\nvytáhla ze skříně dva tác{y}\nto jsou ale kec{y}\nnádherné drahokam{y}\nokap{y} na domě slouží k zachycení deště\nv klec{i} poskakoval papoušek\npodej tatínkov{i} nůžky\nna výstavě obdivovali obraz{y}\npo krmení přivedli osl{y} zpátky do ohrady\nv lednu udeřily silné mraz{y}\nna pánv{i} smažila lívance\nve slovníku hledal neznámé výraz{y}\nv teráriu jsme pozorovali plaz{y}\nna vyhřátých kamenech se slunili plaz{i}\nučitel vybral přihlášky s podpis{y} rodičů\nvčelař natřel dřevěné úl{y}\nmouka byla uložená v plátěném pytl{i}\nna výměnném pobytu jsme se seznámili s Francouz{i}\nnáklad na vozíku připevnili provaz{y}\nnad skalami kroužili orl{i}\ndalekohledem jsme sledovali orl{y}\npo besedě si děti povídaly se spisovatel{i}\no prázdninách jsme hráli fotbal s Ital{y}\nna staré pec{i} schnou bylinky\ninstruktor přinesl lyže s holem{i}\npodél silnice jsme zahlédli čáp{y}\nna fotografii poznali dva rys{y}\ntatínek odložil dopis{y} na stůl\nodnes do učebny krabici s atlas{y}\npřed zápasem si oblékli nové dres{y}\nzanes dědečkov{i} dopis\nse splněnými úkol{y} se šli pochlubit učitelce\nnad lesem zahlédli dva sokol{y}\nz otevřeného okna se ozývaly hlas{y}\nna dveřích jsme četli výstražné nápis{y}\nv sobotu jdeme s přátel{i} do kina\nna poličku postavil model{y} letadel\nprojeli jsme mezi dvěma nákladními voz{y}\nzavolal sousedov{i} kvůli zatoulané kočce\nv zoo vyfotila dva krokodýl{y}\nvýprodej knih potěšil knihomol{y}\nu plotu se pásli osl{i}\nna grilu opékali kukuřičné klas{y}\npo obvodu hřiště rozmístili kužel{y}\n@Koncovky přídavných jmen: i/y/í/ý\nu plotu štěkali sousedov{i} psi\nna zahradě jsme potkali sousedov{y} psy\nna lavičce zůstaly Pavlov{y} klíče\nna besedu přišli Pavlov{i} rodiče\nna posledn{í} chvíli stihli autobus\nvydala se do ciz{í} země\nvesel{í} kluci se smáli u stolu\nna stůl položila košík s čerstv{ý}m chlebem\nvepřov{ý} řízek\nhloup{í} lidé\nhověz{í} maso nemám ráda\nps{í} čenich\nkoz{í} sýr\nkuřec{í} vývar\nryz{í} zlato\ndrav{ý} pták kroužil nad polem\nna obloze kroužili drav{í} ptáci\nryb{í} tuk\nbíl{í} holubi se slétli na střechu\nna stůl prostřela bíl{ý} ubrus\nbratrov{i} spolužáci na něj čekali před domem\nvos{í} hnízdo pod střechou\nledov{ý} vítr z hor\npoctiv{í} nálezci vrátili peněženku\nželv{í} krunýř\nmotýl{í} křídla\nvčel{í} úl\nmil{í} hosté\npštros{í} vejce\nmluví ciz{í}m jazykem\ndědečkov{i} koně se pásli za stodolou\nzapřáhl dědečkov{y} koně\nna lavici zůstaly Honzov{y} sešity\norl{í} hnízdo na skále\nzl{ý} pes\nza plotem štěkali zl{í} psi\nvepřov{ý} guláš\nhověz{í} guláš\nhloup{ý} žert\nhladov{í} vlci\nbos{í} kluci\nciz{í} hlas\nzdrav{ý} chrup\nprav{í} přátelé\nMartinov{i} spoluhráči nastoupili na hřiště\nMartinov{y} kopačky zůstaly v šatně\ntátov{y} brýle\ndnes přijeli tátov{i} bratři\nprav{ý} úhel\nživ{ý} plot\nv davu zahlédla znám{ý} obličej\nzral{ý} ananas\nslep{í} pasažéři\npohotov{í} záchranáři\nhotov{ý} úkol\nna fotce jsou trenérov{i} svěřenci\nhráči poslouchali trenérov{y} pokyny\nstrýčkov{i} synové žijí v Brně\nstrýčkov{y} dcery přijely na návštěvu\nna nádraží čekali rozespal{í} cestující\n@Koncovky podstatných jmen: i/y/í/ý\nbíl{í|Koncovky přídavných jmen: i/y/í/ý} holub{i} se slétli na střechu\nna zahradě jsme potkali sousedov{y|Koncovky přídavných jmen: i/y/í/ý} ps{y}\nu plotu štěkali sousedov{i|Koncovky přídavných jmen: i/y/í/ý} ps{i}\nv ciz{í|Koncovky přídavných jmen: i/y/í/ý} zem{i} se rychle zorientovala\nstrýčkov{i|Koncovky přídavných jmen: i/y/í/ý} osl{i} se pásli u plotu\nstrýčkov{y|Koncovky přídavných jmen: i/y/í/ý} osl{y} přivedli do stáje\nna výstavě visely dědečkov{y|Koncovky přídavných jmen: i/y/í/ý} obraz{y}\nhladov{í|Koncovky přídavných jmen: i/y/í/ý} kos{i} vyzobávali semínka\nnad údolím kroužili drav{í|Koncovky přídavných jmen: i/y/í/ý} orl{i}\no přestávce si žáci povídali s trpěliv{ý|Koncovky přídavných jmen: i/y/í/ý}mi učitel{i}\nna horách jsme se seznámili s mil{ý|Koncovky přídavných jmen: i/y/í/ý}mi lidm{i}\ncvičitel pracoval s hrav{ý|Koncovky přídavných jmen: i/y/í/ý}mi ps{y}\nna stole ležely Honzov{y|Koncovky přídavných jmen: i/y/í/ý} úkol{y}\nv muzeu vystavili dědečkov{y|Koncovky přídavných jmen: i/y/í/ý} model{y} letadel\no víkendu se starala o Petrov{y|Koncovky přídavných jmen: i/y/í/ý} plaz{y}\nvčel{í|Koncovky přídavných jmen: i/y/í/ý} úl{y} stály na kraji sadu\nna větvi jsme našli motýl{í|Koncovky přídavných jmen: i/y/í/ý} kukl{y}\npod lupou jsme zkoumali ryb{í|Koncovky přídavných jmen: i/y/í/ý} zub{y}\nna podlaze zacvakaly ps{í|Koncovky přídavných jmen: i/y/í/ý} dráp{y}\nza dveřmi slyšela ciz{í|Koncovky přídavných jmen: i/y/í/ý} hlas{y}\nna svetru jí zůstaly koz{í|Koncovky přídavných jmen: i/y/í/ý} chlup{y}\ndo učebny přinesli krabici s nov{ý|Koncovky přídavných jmen: i/y/í/ý}mi atlas{y}\nmezi kovov{ý|Koncovky přídavných jmen: i/y/í/ý}mi sloup{y} napnuli síť\nzvědav{í|Koncovky přídavných jmen: i/y/í/ý} lv{i} se otočili za zvukem\nkouzelník vystoupil s bíl{ý|Koncovky přídavných jmen: i/y/í/ý}mi holub{y}\npo bouřce opravovali sousedov{y|Koncovky přídavných jmen: i/y/í/ý} okap{y}\nve skříni byly tátov{y|Koncovky přídavných jmen: i/y/í/ý} dopis{y}\nna louce se procházeli bíl{í|Koncovky přídavných jmen: i/y/í/ý} čáp{i}\nu vedlejšího stolu seděli vesel{í|Koncovky přídavných jmen: i/y/í/ý} Francouz{i}\nzmokl{í|Koncovky přídavných jmen: i/y/í/ý} ps{i} se u dveří oklepali\nna chodbě visely Pavlov{y|Koncovky přídavných jmen: i/y/í/ý} obraz{y}\nfarmářov{i|Koncovky přídavných jmen: i/y/í/ý} buvol{i} stáli ve vodě\nprohlédli si prsten s prav{ý|Koncovky přídavných jmen: i/y/í/ý}mi drahokam{y}\nna fotografii je muž s šediv{ý|Koncovky přídavných jmen: i/y/í/ý}mi vlas{y}\npřed hladov{ý|Koncovky přídavných jmen: i/y/í/ý}mi lv{y} prchala antilopa\nz pole přinesla několik stébel se zral{ý|Koncovky přídavných jmen: i/y/í/ý}mi klas{y}\nostrov s korálov{ý|Koncovky přídavných jmen: i/y/í/ý}mi útes{y}\nve výloze visely šaty s bíl{ý|Koncovky přídavných jmen: i/y/í/ý}mi lem{y}\nděti na obrázku dokreslily ps{í|Koncovky přídavných jmen: i/y/í/ý} ocas{y}\nv batohu našla ciz{í|Koncovky přídavných jmen: i/y/í/ý} dopis{y}\nstan přivázali nov{ý|Koncovky přídavných jmen: i/y/í/ý}mi provaz{y}\ncvik předváděla pomal{ý|Koncovky přídavných jmen: i/y/í/ý}mi pohyb{y}\npo obloze se mihli rychl{í|Koncovky přídavných jmen: i/y/í/ý} sokol{i}\nnad bíl{ý|Koncovky přídavných jmen: i/y/í/ý}mi vrchol{y} se objevilo slunce\nžáci si odnesli desky s hotov{ý|Koncovky přídavných jmen: i/y/í/ý}mi výkres{y}\nmezi zchátral{ý|Koncovky přídavných jmen: i/y/í/ý}mi dom{y} stála kavárna\nna fotografii byla skála s ledov{ý|Koncovky přídavných jmen: i/y/í/ý}mi převis{y}\nv sešitě našla tátov{y|Koncovky přídavných jmen: i/y/í/ý} zápis{y} ze školy\nve filmu vystupovali živ{í|Koncovky přídavných jmen: i/y/í/ý} lv{i}\nna výstavu přišli s papírov{ý|Koncovky přídavných jmen: i/y/í/ý}mi model{y}\nza soumraku se od rybníka ozývaly žab{í|Koncovky přídavných jmen: i/y/í/ý} hlas{y}\nv prádelně stál koš se špinav{ý|Koncovky přídavných jmen: i/y/í/ý}mi ubrus{y}\nvedle talíře položila misku s ryb{í|Koncovky přídavných jmen: i/y/í/ý}mi kostm{i}\nkniha s působiv{ý|Koncovky přídavných jmen: i/y/í/ý}mi popis{y} přírody\ndort ozdobila čokoládov{ý|Koncovky přídavných jmen: i/y/í/ý}mi hoblinam{i}\npřešli po lávce s ocelov{ý|Koncovky přídavných jmen: i/y/í/ý}mi řetěz{y}\npod dubov{ý|Koncovky přídavných jmen: i/y/í/ý}mi trám{y} visela lampa\nnakreslil draka s křiv{ý|Koncovky přídavných jmen: i/y/í/ý}mi zub{y}\npohlednice s modrav{ý|Koncovky přídavných jmen: i/y/í/ý}mi obrys{y} hor\nbednu stloukli kovov{ý|Koncovky přídavných jmen: i/y/í/ý}mi hřeb{y}\nchovatelov{i|Koncovky přídavných jmen: i/y/í/ý} holub{i} se vrátili do holubníku\nve složce byly dědečkov{y|Koncovky přídavných jmen: i/y/í/ý} diplom{y}\nv přístavu kotvila loď s bíl{ý|Koncovky přídavných jmen: i/y/í/ý}mi plachtam{i}\npolice se prohýbala pod bratrov{ý|Koncovky přídavných jmen: i/y/í/ý}mi komiks{y}\ndo pekárny přijelo auto s papírov{ý|Koncovky přídavných jmen: i/y/í/ý}mi pytl{i} mouky";
+</script><script>const bankKey='pravopis-banka-v1';
+function readBank(){
+ const saved=localStorage.getItem(bankKey);
+ let base=saved;
+ if(!base){
+  const defaults=new Map(parseBank(initialBank).map(group=>[group.name,group]));
+  for(const group of parseBank(approvedBank))defaults.set(group.name,group);
+  base=serializeBank([...defaults.values()]);
+ }
+ if(saved&&!localStorage.getItem('pravopis-migrace-mezer')){
+  base=base.split('\n').map(line=>line==='Lesníci označili zdravé strom{y}.'?'Lesníci označil{i|Shoda přísudku s podmětem} zdravé strom{y}.':line).join('\n');
+  localStorage.setItem(bankKey,base);
+  localStorage.setItem('pravopis-migrace-mezer','1');
+ }
+ const migrated=base.replace(/^bl\{ý\}štivý poklad$/gm,'bl{y}štivý poklad');
+ return migrated.split('\n').includes(writingBank.split('\n')[0])?migrated:migrated+'\n'+writingBank;
+}
+function pieces(text){return text.split(/\{([^{}]+)\}/g)}
+function blank(text){return text.replace(/\{[^{}]+\}/g,'____')}
+function categoryKey(name){
+ if(name==='Vyjmenovaná a příbuzná slova po F')return 'I/í a y/ý po F';
+ return name.replace(/^I\/í a y\/ý po ([BLMPSVZ])$/,'Vyjmenovaná a příbuzná slova po $1');
+}
+function parseBank(source){
+ const groups=new Map();
+ let group;
+ for(const raw of source.split(/\r?\n/)){
+  const line=raw.trim().replace(/\{([^{}|]+)\|([^{}|]+)\}/g,(marked,answer,category)=>{
+   const name=category.trim(),key=categoryKey(name);
+   return name===key?marked:'{'+answer+'|'+key+'}';
+  });
+  if(!line)continue;
+  if(line.startsWith('@')&&line.slice(1).trim()){
+   const name=categoryKey(line.slice(1).trim());if(!groups.has(name))groups.set(name,{name,items:[]});
+   group=groups.get(name);continue;
+  }
+  const parts=pieces(line);
+  if(!group||parts.length<3||parts.some((s,i)=>i%2===0&&/[{}]/.test(s)))throw Error('Zkontroluj kategorii a řešení ve složených závorkách: '+line);
+  if(!group.items.some(x=>x.source===line))group.items.push(decodeItem(line,group.name));
+ }
+ const result=[...groups.values()].filter(g=>g.items.length);
+ if(!result.length)throw Error('Chybí položky.');return result;
+}
+const caseCategory='Velká a malá písmena';
+function isCaseCategory(category){
+ return category===caseCategory||category===caseCategory+' s nápovědou';
+}
+function caseOptions(answer){
+ if(answer.toLowerCase()==='ch')return ['Ch','ch'];
+ return [answer.toUpperCase(),answer.toLowerCase()];
+}
+function decodeItem(source,category){
+ const markedText=source.replace(/\{([Cc])(\|[^{}]+)?\}h/g,(marked,letter,tag)=>{
+  const kind=tag?tag.slice(1).trim():category;
+  return isCaseCategory(kind)?'{'+letter+'h'+(tag||'')+'}':marked;
+ });
+ const gapCategories=[];
+ const text=markedText.replace(/\{([^{}]+)\}/g,(_,value)=>{
+  const fields=value.split('|');
+  if(fields.length>2||fields.some(x=>!x.trim()))throw Error('Zkontroluj zápis mezery: '+value);
+  gapCategories.push(fields[1]?.trim()||category);return '{'+fields[0]+'}';
+ });
+ return {text,source,gapCategories,count:gapCategories.length};
+}
+const endingCategories=['Koncovky podstatných jmen: i/y/í/ý','Koncovky přídavných jmen: i/y/í/ý'];
+const categoryOrderKey='pravopis-poradi-jevu-v1';
+const categoryLabelsKey='pravopis-nazvy-jevu-v1';
+const defaultCategoryOrder=[
+ 'I / Y – slovní spojení',
+ ...['B','F','L','M','P','S','V','Z'].map(letter=>letter==='F'?'I/í a y/ý po F':'Vyjmenovaná a příbuzná slova po '+letter),
+ ...endingCategories,
+ 'Shoda přísudku s podmětem','Mě / mně','Bě/bje, vě/vje, pě, mě/mně',
+ 'S/Z na začátku slov','Ú/U/Ů',caseCategory,caseCategory+' s nápovědou',
+ 'Tvary slov – výběr','Celá slova a spojení – psaní',
+];
+function categoryNames(bank){
+ const available=new Set([...bank.map(g=>g.name),...bank.flatMap(g=>g.items.flatMap(x=>x.gapCategories))]);
+ let preferred=[];
+ try{
+  const saved=JSON.parse(localStorage.getItem(categoryOrderKey));
+  if(Array.isArray(saved))preferred=saved;
+ }catch{}
+ return [...new Set([...preferred,...defaultCategoryOrder,...available])].filter(name=>available.has(name));
+}
+function defaultCategoryLabel(name){
+ return name.replace(/^Vyjmenovaná a příbuzná slova po ([BLMPSVZ])$/,'I/í a y/ý po $1');
+}
+function readCategoryLabels(){
+ try{return new Map(JSON.parse(localStorage.getItem(categoryLabelsKey)||'[]'))}
+ catch{return new Map()}
+}
+function categoryLabel(name){
+ const key=categoryKey(name);
+ return readCategoryLabels().get(key)||defaultCategoryLabel(key);
+}
+function serializeBank(groups){
+ return groups.filter(group=>group.items.length).map(group=>['@'+group.name,...group.items.map(item=>item.source)].join('\n')).join('\n');
+}
+function newBankItems(existing,incoming){
+ const known=new Map(existing.map(group=>[group.name,new Set(group.items.map(item=>item.source))]));
+ return incoming.map(group=>({
+  name:group.name,
+  items:group.items.filter(item=>!known.get(group.name)?.has(item.source)),
+ })).filter(group=>group.items.length);
+}
+function sentenceKey(text){
+ return text.replace(/[{}]/g,'').normalize('NFC').trim().replace(/\s+/g,' ').replace(/\.$/,'');
+}
+function mergeSentenceRows(rows){
+ if(rows.length===1)return rows[0];
+ // Offsets ignore whitespace so equivalent spacing does not shift marked letters.
+ const canonical=rows[0].text.replace(/[{}]/g,'').normalize('NFC').trim().replace(/\s+/g,' ');
+ const offsets=[];
+ for(let i=0;i<canonical.length;i++)if(!/\s/.test(canonical[i]))offsets.push(i);
+ const gaps=[];
+ for(const row of rows){
+  let offset=0,gap=0;
+  for(const [i,piece] of pieces(row.text.normalize('NFC')).entries()){
+   const end=offset+piece.replace(/\s/g,'').length;
+   if(i%2){
+    const category=row.gapCategories[gap++];
+    // One position contributes at most one answer, including overlapping annotations.
+    if(end>offset&&!gaps.some(g=>g.start<end&&offset<g.end))gaps.push({start:offset,end,category});
+   }
+   offset=end;
+  }
+ }
+ if(!gaps.length)return rows[0];
+ gaps.sort((a,b)=>a.start-b.start);
+ let text='',cursor=0;
+ for(const g of gaps){
+  const start=offsets[g.start],end=offsets[g.end-1]+1;
+  if(start===undefined||!Number.isFinite(end))return rows[0];
+  text+=canonical.slice(cursor,start)+'{'+canonical.slice(start,end)+'}';cursor=end;
+ }
+ const gapCategories=gaps.map(g=>g.category);
+ return {text:text+canonical.slice(cursor),gapCategories,count:gaps.length,name:[...new Set(gapCategories)].join(', ')};
+}
+
+function projectedItems(bank,names){
+ const selected=new Set(names),out=[];
+ for(const group of bank)for(const item of group.items){
+  let index=0;const gapCategories=[];
+  const text=item.text.replace(/\{([^{}]+)\}/g,(marked,answer)=>{
+   const category=item.gapCategories[index++];
+   if(!selected.has(category))return answer;
+   gapCategories.push(category);return marked;
+  });
+  if(gapCategories.length)out.push({text,gapCategories,count:gapCategories.length,name:[...new Set(gapCategories)].join(', ')});
+ }
+ const bySentence=new Map();
+ for(const row of out){
+  const key=sentenceKey(row.text);
+  if(!bySentence.has(key))bySentence.set(key,[]);
+  bySentence.get(key).push(row);
+ }
+ return [...bySentence.values()].map(mergeSentenceRows);
+}
+function canCombineEndings(names){
+ return names.length===endingCategories.length&&endingCategories.every(name=>names.includes(name));
+}
+function exercisePool(bank,names,onlyCombined){
+ const rows=projectedItems(bank,names);
+ return onlyCombined?rows.filter(row=>row.count===2&&endingCategories.every(name=>row.gapCategories.includes(name))):rows;
+}
+function pickQuotas(rows,targets){
+ const singles=new Map([...targets.keys()].map(k=>[k,[]])),mixed=[];
+ for(const row of rows){
+  const kinds=new Set(row.gapCategories);
+  if(kinds.size===1)singles.get(row.gapCategories[0]).push(row);else mixed.push(row);
+ }
+ const failed=new Set(),chosen=[];
+ function solve(index){
+  const key=index+':'+[...targets.values()].join(',');
+  if(failed.has(key))return null;
+  if(index===mixed.length){
+   const result=chosen.slice();
+   for(const [name,n] of targets){if(!n)continue;try{result.push(...pick(singles.get(name),n))}catch{return null}}
+   return result;
+  }
+  const row=mixed[index];
+  function take(){
+   for(const k of row.gapCategories)targets.set(k,targets.get(k)-1);
+   chosen.push(row);
+   const result=[...targets.values()].every(n=>n>=0)?solve(index+1):null;
+   chosen.pop();for(const k of row.gapCategories)targets.set(k,targets.get(k)+1);
+   return result;
+  }
+  const result=Math.random()<0.5?(take()||solve(index+1)):(solve(index+1)||take());
+  if(!result)failed.add(key);return result;
+ }
+ const result=solve(0);if(!result)throw Error('Z celých spojení nelze sestavit přesné počty vybraných jevů. Uprav počty doplnění.');
+ return result;
+}
+
+function capacityOf(items){return items.reduce((sum,item)=>sum+item.count,0)}
+function pick(items,n){
+ if(!Number.isInteger(n)||n<1||n>capacityOf(items))throw Error('Zadaný počet doplnění není dostupný.');
+ const pool=items.slice();
+ for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+ const paths=new Map([[0,null]]);
+ for(const item of pool){for(const k of [...paths.keys()]){const next=k+item.count;if(next<=n&&!paths.has(next))paths.set(next,{item,k})}if(paths.has(n))break}
+ if(!paths.has(n))throw Error('Přesný počet z celých spojení nelze sestavit. Změň počet nebo výběr.');
+ const result=[];while(n){const step=paths.get(n);result.push(step.item);n=step.k}return result;
+}
+function editBankItem(category, original, replacement){
+ const groups=parseBank(readBank());
+ const items=groups.find(g=>g.name===category)?.items;
+ const item=items?.find(x=>x.source===original);
+ if(!item)throw Error('Položka se mezitím změnila. Otevři editor znovu.');
+ const text=replacement.trim();
+ if(!text||/[\r\n]/.test(text)||text.startsWith('@')||text.includes('___'))throw Error('Zadej jedno spojení a doplnění označ závorkami, například bl{y}štivý poklad.');
+ parseBank('@Kontrola\n'+text);
+ if(items.some(x=>x!==item&&x.source===text))throw Error('Stejné spojení už v této kategorii je.');
+ item.source=text;
+ localStorage.setItem(bankKey,serializeBank(groups));
+}
+function editorUI(host,afterSave){
+ const editor=document.createElement('details');host.append(editor);
+ editor.innerHTML='<summary>Upravit slovní spojení</summary><p><label>Pravopisná kategorie <select style="max-width:100%"></select></label></p><p><label>Hledat ve spojeních <input type="search" placeholder="např. poklad"></label></p><p class="count" aria-live="polite"></p><div class="hits"></div><div class="paging"><button type="button">Předchozí</button> <button type="button">Další</button></div><div class="edit" hidden><label>Znění položky <textarea rows="2" style="width:100%"></textarea></label><p>Doplňované místo vyznač závorkami, například bl{y}štivý poklad.</p><div class="gap-types"></div><button type="button">Uložit změnu</button></div><p role="status"></p>';
+ const get=s=>editor.querySelector(s),category=get('select'),search=get('input'),hits=get('.hits'),form=get('.edit'),line=get('textarea'),status=get('[role=status]');
+ const [prev,next]=get('.paging').querySelectorAll('button');
+ const fold=s=>s.toLocaleLowerCase('cs').normalize('NFD').replace(/\p{M}/gu,'');
+ const groups=parseBank(readBank());
+ category.add(new Option('Všechny kategorie',''));
+ const names=categoryNames(groups);for(const name of names)category.add(new Option(categoryLabel(name),name));
+ const entries=groups.flatMap(g=>g.items.map(item=>({category:g.name,...item})));
+ let page=0,selected=null;
+ const types=get('.gap-types');
+ function gapSelectors(previous){
+  types.replaceChildren();
+  pieces(line.value).forEach((answer,i)=>{
+   if(i%2===0)return;
+   const label=document.createElement('label');label.style.display='block';label.append(((i+1)/2)+'. mezera ('+answer+') ');
+   const select=document.createElement('select');select.style.maxWidth='100%';
+   for(const name of names)select.add(new Option(categoryLabel(name),name));
+   select.value=previous[(i-1)/2]||selected.category;label.append(select);types.append(label);
+  });
+ }
+ line.oninput=()=>gapSelectors([...types.querySelectorAll('select')].map(el=>el.value));
+ const size=10;
+ function render(){
+  const query=fold(search.value.trim());
+  const filtered=entries.filter(item=>(!category.value||item.gapCategories.includes(category.value))&&fold(item.text.replace(/[{}]/g,'')).includes(query));
+  const start=page*size;
+  hits.replaceChildren();form.hidden=true;selected=null;status.textContent='';
+  get('.count').textContent=filtered.length?'Zobrazeno '+(start+1)+'–'+Math.min(start+size,filtered.length)+' z '+filtered.length:'Žádné odpovídající spojení.';
+  for(const item of filtered.slice(start,start+size)){
+   const row=document.createElement('button');row.type='button';row.style.cssText='display:block;width:100%;text-align:left;margin:3px 0;padding:5px 8px;white-space:normal';
+   row.textContent=item.text.replace(/[{}]/g,'');row.title=categoryLabel(item.category);hits.append(row);
+   row.onclick=()=>{selected=item;line.value=item.text;form.hidden=false;gapSelectors(item.gapCategories);status.textContent=categoryLabel(item.category);line.focus()};
+  }
+  prev.disabled=page===0;next.disabled=start+size>=filtered.length;get('.paging').hidden=filtered.length<=size;
+ }
+ category.onchange=search.oninput=()=>{page=0;render()};
+ prev.onclick=()=>{page--;render()};next.onclick=()=>{page++;render()};
+ form.querySelector('button').onclick=()=>{try{
+  const labels=[...types.querySelectorAll('select')];let index=0;
+  const source=line.value.trim().replace(/\{([^{}]+)\}/g,(marked,answer)=>{
+   const name=labels[index++].value;return name===selected.category?marked:'{'+answer+'|'+name+'}';
+  });
+  editBankItem(selected.category,selected.source,source);Object.assign(selected,decodeItem(source,selected.category));
+  page=0;render();afterSave();status.textContent='Změna uložena.';
+ }catch(e){status.textContent=e.message}};
+ render();
+}
+
+function categoryOrderUI(host,afterSave){
+ const details=document.createElement('details');host.append(details);
+ details.innerHTML='<summary>Pořadí a názvy pravopisných jevů</summary><p>Vyber jev a uprav jeho pořadí nebo zobrazovaný název. Nastavení se uloží v tomto prohlížeči.</p><select size="7" aria-label="Pořadí jevů" style="display:block;max-width:100%;margin-bottom:8px"></select><p><button type="button" class="up">Posunout výš</button> <button type="button" class="down">Posunout níž</button> <button type="button" class="reset">Obnovit výchozí pořadí</button></p><p><label>Zobrazovaný název <input type="text" maxlength="80"></label> <button type="button" class="rename">Uložit název</button> <button type="button" class="restore-name">Obnovit výchozí název</button></p><p role="status"></p>';
+ const select=details.querySelector('select'),nameInput=details.querySelector('input'),status=details.querySelector('[role=status]');
+ const [up,down,reset,rename,restoreName]=details.querySelectorAll('button');
+ function updateSelection(){
+  const index=select.selectedIndex;
+  up.disabled=index<=0;down.disabled=index<0||index>=select.options.length-1;
+  nameInput.disabled=rename.disabled=restoreName.disabled=index<0;
+  nameInput.value=index<0?'':categoryLabel(select.value);
+ }
+ function refresh(){
+  const selected=select.value;
+  select.replaceChildren(...categoryNames(parseBank(readBank())).map(name=>new Option(categoryLabel(name),name)));
+  select.value=selected;
+  if(select.selectedIndex<0&&select.options.length)select.selectedIndex=0;
+  updateSelection();
+ }
+ function move(offset){
+  const order=[...select.options].map(option=>option.value),index=select.selectedIndex,target=index+offset;
+  if(index<0||target<0||target>=order.length)return;
+  [order[index],order[target]]=[order[target],order[index]];
+  localStorage.setItem(categoryOrderKey,JSON.stringify(order));
+  refresh();afterSave();status.textContent='Pořadí uloženo.';
+  if(document.activeElement?.disabled)select.focus();
+ }
+ select.onchange=updateSelection;up.onclick=()=>move(-1);down.onclick=()=>move(1);
+ reset.onclick=()=>{
+  localStorage.removeItem(categoryOrderKey);
+  refresh();afterSave();status.textContent='Výchozí pořadí obnoveno.';
+ };
+ function saveLabel(label){
+  if(select.selectedIndex<0)return;
+  const name=select.value,labels=readCategoryLabels();
+  if(label===defaultCategoryLabel(name))labels.delete(name);
+  else labels.set(name,label);
+  localStorage.setItem(categoryLabelsKey,JSON.stringify([...labels]));
+  refresh();afterSave();status.textContent='Název uložen.';
+ }
+ rename.onclick=()=>{
+  const label=nameInput.value.trim();
+  if(!label){status.textContent='Zadej název jevu.';return}
+  const taken=[...select.options].some(option=>option.value!==select.value&&[option.text,defaultCategoryLabel(option.value)].some(other=>other.toLocaleLowerCase('cs')===label.toLocaleLowerCase('cs')));
+  if(taken){status.textContent='Tento název už používá jiný jev.';return}
+  saveLabel(label);
+ };
+ restoreName.onclick=()=>saveLabel(defaultCategoryLabel(select.value));
+ refresh();return refresh;
+}
+
+function importUI(host,afterSave){
+ const editorHost=document.createElement('div');host.append(editorHost);
+ function refreshEditor(){
+  const wasOpen=editorHost.querySelector('details')?.open;
+  editorHost.replaceChildren();
+  editorUI(editorHost,afterSave);
+  editorHost.querySelector('details').open=Boolean(wasOpen);
+ }
+ refreshEditor();
+ const refreshOrder=categoryOrderUI(host,()=>{refreshEditor();afterSave('preferences')});
+ const details=document.createElement('details');host.append(details);
+ details.innerHTML='<summary>Import a export úloh</summary><p>Vlož spojení oddělená čárkou nebo řádky. Každé ___ nahraď řešením ve složených závorkách, například ml{í}t. Soubor TXT může obsahovat více kategorií označených @.</p><label>Kategorie <input class="category" value="Vlastní spojení"></label><p><input type="file" accept=".txt"></p><textarea rows="5" aria-label="Text importu"></textarea><p><button class="bundled">Načíst schválené sady</button> <button class="prepare">Připravit náhled</button> <button class="save" disabled>Přidat do databáze</button> <button class="export">Export databáze TXT</button></p><div class="import-status" role="status"></div><details class="import-preview" hidden><summary>Zobrazit spojení k přidání</summary><pre style="white-space:pre-wrap;max-height:24rem;overflow:auto"></pre></details>';
+ const get=s=>details.querySelector(s), area=get('textarea'),preview=get('pre'),save=get('.save');let pending='';
+ const status=get('.import-status'),previewDetails=get('.import-preview');
+ function reset(){pending='';save.disabled=true;status.textContent='';preview.textContent='';previewDetails.hidden=true;previewDetails.open=false}
+ area.oninput=get('.category').oninput=reset;
+ get('[type=file]').onchange=async e=>{reset();if(e.target.files[0])area.value=await e.target.files[0].text()};
+ function prepare(){
+ reset();try{
+ const previous=parseBank(readBank());
+ let raw=area.value.trim();if(!raw.startsWith('@'))raw='@'+get('.category').value.trim()+'\n'+(raw.includes('\n')?raw:raw.split(/,\s*/).join('\n'));
+ if(raw.includes('___')){
+ const known=new Map(previous.flatMap(g=>g.items.map(x=>[blank(x.text).replace(/_+/g,'___'),x.source])));
+ raw=raw.split('\n').map(l=>known.get(l.trim().replace(/_+/g,'___'))||l).join('\n');area.value=raw;
+ if(raw.includes('___'))throw Error('U nových spojení doplň řešení místo ___, například {í}, a znovu otevři náhled.');
+ }
+ const incoming=parseBank(raw),additions=newBankItems(previous,incoming);
+ const count=groups=>groups.reduce((sum,group)=>sum+group.items.length,0);
+ const total=count(additions),repeated=count(incoming)-total;
+ status.textContent=total?('Nová spojení · '+total+(repeated?' · Již v databázi · '+repeated:'')):'Všechna tato spojení už jsou v databázi.';
+ if(!total)return;
+ preview.textContent=additions.map(g=>categoryLabel(g.name)+' · '+capacityOf(g.items)+' doplnění\n'+g.items.map(x=>x.text.replace(/[{}]/g,'')).join('\n')).join('\n\n');
+ previewDetails.hidden=false;pending=serializeBank(additions);save.disabled=false;
+ }catch(e){status.textContent=e.message}
+ }
+ get('.prepare').onclick=prepare;
+ get('.bundled').onclick=()=>{area.value=approvedBank;prepare()};
+ save.onclick=()=>{try{
+  if(!pending)return;
+  const base=readBank(),additions=newBankItems(parseBank(base),parseBank(pending));
+  if(additions.length)localStorage.setItem(bankKey,serializeBank(parseBank(base+'\n'+serializeBank(additions))));
+  reset();refreshEditor();refreshOrder();afterSave();
+  status.textContent=additions.length?'Spojení byla přidána do databáze.':'Všechna tato spojení už jsou v databázi.';
+ }catch(e){status.textContent=e.message}};
+ get('.export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([readBank()],{type:'text/plain;charset=utf-8'}));a.download='Pravopis-banka.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+}
+</script><script>
+'use strict';
+let bank=parseBank(readBank());
+const $=id=>document.getElementById(id);
+const form=$('settings');const settings=[];let last=[],sheetCategories=[];
+function el(tag,props={},value){const n=document.createElement(tag);Object.assign(n,props);if(value!==undefined)n.textContent=value;return n;}
+function renderCategories(){
+const previous=new Map(settings.map(s=>[s.name,{checked:s.check.checked,qty:s.qty.value}]));
+settings.length=0;$('categories').replaceChildren();
+categoryNames(bank).forEach(name=>{
+ const items=projectedItems(bank,[name]);
+ const row=el('div',{className:'row'});
+ const label=el('label',{className:'option'});
+ const check=el('input',{type:'checkbox',checked:previous.get(name)?.checked??false});
+ const caption=el('span',{},categoryLabel(name));
+ const capacity=el('small',{className:'cap'},capacityOf(items)+' doplnění');
+ const qty=el('input',{type:'number',className:'qty',min:'1',max:String(capacityOf(items)),step:'1',value:previous.get(name)?.qty??String(Math.min(3,capacityOf(items)))});
+ qty.setAttribute('aria-label','Počet doplnění: '+categoryLabel(name));
+ label.append(check,caption,capacity);row.append(label,qty);$('categories').append(row);
+ settings.push({row,check,qty,name,items});
+});
+$('bank-count').textContent=projectedItems(bank,categoryNames(bank)).length+' spojení ve '+categoryNames(bank).length+' kategoriích';
+}
+renderCategories();
+function isPrecise(){return form.elements.mode.value==='precise';}
+function selected(){return settings.filter(s=>s.check.checked);}
+function hideError(){$('error').hidden=true;}
+function update(){
+ const precise=isPrecise(),chosen=selected(),names=chosen.map(s=>s.name);
+ $('combined-label').hidden=!canCombineEndings(names);
+ const combined=$('combined');
+ if($('combined-label').hidden)combined.checked=false;
+ const pool=exercisePool(bank,names,combined.checked),cap=capacityOf(pool);
+ for(const s of settings){
+  s.row.classList.toggle('selected',s.check.checked);s.qty.hidden=!(precise&&s.check.checked);
+  s.qty.max=String(combined.checked?pool.length:capacityOf(s.items));
+ }
+ $('total-line').hidden=precise;
+ $('total').disabled=precise;
+ $('total').min=$('total').step=combined.checked?'2':'1';
+ $('total').max=String(cap||1);
+ if(combined.checked&&Number($('total').value)%2)$('total').value=String(Math.max(2,Number($('total').value)-1));
+ $('info').textContent=chosen.length===0?'Vyber alespoň jednu kategorii.':
+ combined.checked?(pool.length?'Každé spojení má dvě doplnění. K dispozici je '+pool.length+' spojení.':'V databázi zatím nejsou spojení s oběma koncovkami.'):
+ precise?'U každé zaškrtnuté kategorie zadej počet. Dohromady je k dispozici '+cap+' doplnění.':
+ 'Vybráno kategorií: '+chosen.length+'. K dispozici až '+cap+' doplnění bez opakování. Pokud je doplnění méně než kategorií, použije se jen část kategorií.';
+ hideError();
+}
+function shuffle(original){
+ const a=original.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;
+}
+function num(input){const n=input.valueAsNumber;return Number.isInteger(n)&&n>=1?n:null;}
+function selectRows(pool,groups,mode,total){
+ return mode==='precise'?shuffle(pickQuotas(pool,new Map(groups.map(g=>[g.name,g.count])))):pick(pool,total);
+
+}
+function fail(s){$('error').textContent=s;$('error').hidden=false;}
+const layout=$('layout');
+layout.value=localStorage.getItem('pravopis-layout')==='lines'?'lines':'compact';
+document.body.dataset.layout=layout.value;
+layout.onchange=()=>{document.body.dataset.layout=layout.value;localStorage.setItem('pravopis-layout',layout.value);if(last.length)renderRows(last)};
+function worksheetPrompt(text,categories){
+ let index=0;
+ return text.replace(/\{([^{}]+)\}/g,(_,answer)=>{
+  if(isCaseCategory(categories[index++]))return '('+caseOptions(answer).join('/')+')';
+  return Array.from(answer.normalize('NFC')).length===1?'__':'____';
+ });
+}
+function worksheetInstructions(rows){
+ const categories=rows.flatMap(row=>row.gapCategories);
+ const circle='Zakroužkuj správné písmeno z každé dvojice.';
+ const fill='Doplň chybějící písmeno, skupinu písmen nebo slovo.';
+ if(!categories.some(isCaseCategory))return fill;
+ return categories.every(isCaseCategory)?circle:circle+' '+fill;
+}
+function worksheetItem(text,compact,followedByItem){
+ const sentence=text.replace(/\.\s+(\([^()]*\))$/, ' $1.');
+ return compact&&followedByItem?sentence.replace(/(?<!\.)\.$/,''):sentence;
+}
+function outputText(rows,key,compact){
+ return rows.map((x,i)=>{
+  const text=worksheetItem(x.text,compact,i<rows.length-1);
+  const names=[...new Set(x.gapCategories)].map(categoryLabel).join(', ');
+  return (compact?'':(i+1)+'. ')+(key?text.replace(/[{}]/g,''):worksheetPrompt(text,x.gapCategories))+(key&&!compact?' ('+names+')':'');
+ }).join(compact?'; ':'\n');
+}
+function swapRow(index){
+ const current=last[index];
+ const signature=row=>JSON.stringify([...row.gapCategories].sort());
+ const wanted=signature(current);
+ const used=new Set(last.map(row=>sentenceKey(row.text)));
+ const choices=projectedItems(bank,sheetCategories).filter(row=>
+  row.count===current.count && signature(row)===wanted && !used.has(sentenceKey(row.text))
+ );
+ if(!choices.length){
+  $('status').textContent='Pro toto spojení už v databázi není další nepoužitá náhrada se stejnými jevy a počtem doplnění.';
+  return;
+ }
+ last[index]=choices[Math.floor(Math.random()*choices.length)];
+ renderRows(last);
+ $('questions').querySelectorAll('.swap')[index].focus();
+ $('status').textContent='Vyměněno spojení č. '+(index+1)+' · Počet doplnění: '+capacityOf(last);
+}
+function renderRows(rows){
+ $('worksheet-instructions').textContent=worksheetInstructions(rows);
+ $('questions').replaceChildren();$('answers').replaceChildren();
+ for(const [index,x] of rows.entries()){
+   const text=worksheetItem(x.text,layout.value==='compact',index<rows.length-1);
+   const q=el('li');q.textContent=worksheetPrompt(text,x.gapCategories);
+   const swap=el('button',{className:'swap',type:'button'},'Vyměnit');
+   swap.setAttribute('aria-label','Vyměnit spojení č. '+(index+1));swap.onclick=()=>swapRow(index);
+   q.append(swap);$('questions').append(q);
+   const a=el('li');for(const [i,t] of pieces(text).entries())a.append(i%2?el('strong',{},t):t);
+   a.append(el('small',{},' ('+[...new Set(x.gapCategories)].map(categoryLabel).join(', ')+')'));$('answers').append(a);
+ }
+}
+function draw(rows){
+ renderRows(rows);
+ $('worksheet').hidden=false;$('key').hidden=false;$('key').open=false;
+ $('output-controls').hidden=false;
+ $('status').textContent='Počet doplnění: '+capacityOf(rows)+' · Použité kategorie: '+new Set(rows.flatMap(item=>item.gapCategories)).size;
+}
+function generate(e){
+ e.preventDefault();hideError();
+ const chosen=selected();if(!chosen.length){fail('Nejdřív vyber alespoň jednu kategorii.');return;}
+ const precise=isPrecise(),total=num($('total')),combined=$('combined').checked;
+ const names=chosen.map(s=>s.name),pool=exercisePool(bank,names,combined);
+ if(combined&&!pool.length){fail('V databázi zatím nejsou spojení s oběma koncovkami.');return;}
+ if(precise){
+   if(combined&&num(chosen[0].qty)!==num(chosen[1].qty)){fail('Pro spojení s oběma koncovkami zadej u obou kategorií stejný počet.');return;}
+   for(const s of chosen){const count=num(s.qty),max=Number(s.qty.max);if(count===null||count>max){fail('Kategorie „'+categoryLabel(s.name)+'“: zadej celé číslo od 1 do '+max+'.');return;}}
+ }else{
+   const max=capacityOf(pool);
+   if(total===null||total>max){fail('Zadej celé číslo od 1 do '+max+'. Pro větší cvičení přidej další kategorie.');return;}
+ }
+ try{
+  last=combined&&precise?pick(pool,2*num(chosen[0].qty)):selectRows(pool,chosen.map(s=>({...s,count:num(s.qty)})),precise?'precise':'total',total);
+  sheetCategories=names;draw(last);
+ }catch(err){fail(err.message);}
+}
+form.addEventListener('change',update);
+form.addEventListener('submit',generate);
+$('all').onclick=()=>{settings.forEach(s=>s.check.checked=true);update();};
+$('none').onclick=()=>{settings.forEach(s=>s.check.checked=false);update();};
+const clearPrint=()=>{if(document.body.dataset.print==='key')$('key').open=wasOpen;delete document.body.dataset.print;};
+let wasOpen=false;
+window.addEventListener('afterprint',clearPrint);
+for(const b of document.querySelectorAll('button[data-print]'))b.onclick=()=>{
+ const target=b.dataset.print;
+ wasOpen=$('key').open;if(target==='key')$('key').open=true;document.body.dataset.print=target;window.print();
+};
+for(const b of document.querySelectorAll('button[data-copy]'))b.onclick=async()=>{
+ const key=b.dataset.copy==='key';
+ const content=(key?'Klíč k pravopisnému cvičení\n\n':'Pravopisné cvičení\nJméno: ____________________    Třída: ______    Datum: __________\n\n'+worksheetInstructions(last)+'\n\n')+
+ outputText(last,key,layout.value==='compact');
+ let ok=false;
+ if(navigator.clipboard)try{await navigator.clipboard.writeText(content);ok=true;}catch{}
+ if(!ok){const t=el('textarea',{value:content});t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();try{ok=document.execCommand('copy');}catch{}t.remove();}
+ if(!ok){const file=new Blob([content],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(file);const link=el('a',{href:url,download:key?'Pravopis-klic.txt':'Pravopis-zadani.txt'});link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
+ $('status').textContent=ok?'Zkopírováno. Text můžeš vložit do Wordu (Ctrl+V).':'Kopírování není dostupné. Text byl nabídnut ke stažení.';
+};
+importUI($('importer'),change=>{
+ bank=parseBank(readBank());
+ renderCategories();
+ update();
+ if(change==='preferences'&&last.length)renderRows(last);
+});update();
+</script>
+<!--
+QRCode for JavaScript, copyright (c) 2009 Kazuhiko Arase.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+qrcode-terminal 0.12.0 and associated notices
+
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+==============================================================
+This product also include the following software:
+==============================================================
+
+ QRCode for JavaScript
+
+ Copyright (c) 2009 Kazuhiko Arase
+
+ URL: http://www.d-project.com/
+
+ Licensed under the MIT license:
+   http://www.opensource.org/licenses/mit-license.php
+
+ The word "QR Code" is registered trademark of 
+ DENSO WAVE INCORPORATED
+   http://www.denso-wave.com/qrcode/faqpatent-e.html
+
+Located in ./vendor/QRCode
+- project has been modified to work in Node and some refactoring was done for code cleanup
+
+-->
+<script id="offline-qr">
+// QRCode for JavaScript, copyright (c) 2009 Kazuhiko Arase.
+// QR modules from qrcode-terminal 0.12.0. See LICENCE-QR.txt.
+const OfflineQRCode=(()=>{
+ const modules={
+  'QR8bitByte':function(module,exports,require){
+var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+  },
+  'QRBitBuffer':function(module,exports,require){
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+  },
+  'QRErrorCorrectLevel':function(module,exports,require){
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+  },
+  'QRMaskPattern':function(module,exports,require){
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+  },
+  'QRMath':function(module,exports,require){
+var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+  },
+  'QRMode':function(module,exports,require){
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+  },
+  'QRPolynomial':function(module,exports,require){
+var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+  },
+  'QRRSBlock':function(module,exports,require){
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+  },
+  'QRUtil':function(module,exports,require){
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+  },
+  'index':function(module,exports,require){
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+  }
+ };
+ const cache=new Map();
+ function load(path){
+  const name=path.replace(/^\.\//,'');
+  if(!cache.has(name)){
+   const module={exports:{}};
+   cache.set(name,module);
+   modules[name](module,module.exports,load);
+  }
+  return cache.get(name).exports;
+ }
+ return {QRCode:load('index'),medium:load('QRErrorCorrectLevel').M};
+})();
+
+function pupilLoginLink(address,code){
+ const url=new URL(address);
+ url.hash=new URLSearchParams({kod:code}).toString();
+ return url.toString();
+}
+
+function drawPupilQR(canvas,text){
+ const qr=new OfflineQRCode.QRCode(-1,OfflineQRCode.medium);
+ qr.addData(text);qr.make();
+ const modules=qr.getModuleCount(),scale=8,quiet=4;
+ const size=(modules+2*quiet)*scale;
+ canvas.width=canvas.height=size;
+ const context=canvas.getContext('2d');
+ context.fillStyle='#fff';context.fillRect(0,0,size,size);
+ context.fillStyle='#000';
+ for(let row=0;row<modules;row++)for(let column=0;column<modules;column++){
+  if(qr.isDark(row,column))context.fillRect((column+quiet)*scale,(row+quiet)*scale,scale,scale);
+ }
+}
+</script>
+<script id="offline-pupil-codes">
+'use strict';
+
+const pupilCodeFormat='pravopis-kody-v1';
+function pupilLoginAddress(value){
+ let url;
+ try{url=new URL(value.trim())}catch{throw Error('Zadej úplnou adresu školního webu, třeba https://škola.cz/pravopis/.')}
+ if(!['https:','http:'].includes(url.protocol)||url.username||url.password)
+  throw Error('Zadej webovou adresu začínající https:// nebo http://.');
+ url.hash='';
+ return url.toString();
+}
+function parseCodeNames(text){
+ const names=text.split(/\r\n?|\n/).map(line=>line.trim()).filter(Boolean);
+ if(!names.length||names.length>100)throw Error('Vlož 1 až 100 žáků.');
+ return names;
+}
+function buildPupilCodes(names,previous=[]){
+ const reserved=new Set(previous.map(pupil=>pupil.code)),existing=new Map();
+ for(const {name,code} of previous){
+  if(!existing.has(name))existing.set(name,[]);
+  existing.get(name).push(code);
+ }
+ return names.map(name=>{
+  let code=existing.get(name)?.shift();
+  while(!code){
+   const drawn=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('');
+   if(!reserved.has(drawn)){code=drawn;reserved.add(code)}
+  }
+  return {name,code};
+ });
+}
+function savedPupilName(pupil){
+ if(pupil.name===undefined&&typeof pupil.first==='string'&&typeof pupil.initial==='string'){
+  const first=pupil.first.trim().replace(/\s+/g,' '),initial=pupil.initial.trim().replace(/\.$/,'');
+  if(first.length<=50&&/^\p{L}+(?:[ '-]\p{L}+)*$/u.test(first)&&/^\p{L}$/u.test(initial))
+   return first+' '+initial.toLocaleUpperCase('cs')+'.';
+ }
+ const name=typeof pupil.name==='string'?pupil.name.trim():'';
+ if(!name||/[\r\n]/.test(name))throw Error('Soubor obsahuje neplatné jméno žáka.');
+ return name;
+}
+function readPupilCodeBatch(value){
+ if(value?.format!==pupilCodeFormat||!Array.isArray(value.pupils)||typeof value.room!=='string'||typeof value.loginUrl!=='string')
+  throw Error('Vyber soubor s kódy vytvořený v tomto generátoru.');
+ const seen=new Set(),pupils=[];
+ for(const pupil of value.pupils){
+  if(typeof pupil?.code!=='string'||!/^[0-9a-f]{16}$/.test(pupil.code)||seen.has(pupil.code))
+   throw Error('Soubor obsahuje neplatný nebo opakovaný kód.');
+  pupils.push({name:savedPupilName(pupil),code:pupil.code});
+  seen.add(pupil.code);
+ }
+ if(!pupils.length||pupils.length>100)throw Error('Soubor musí obsahovat 1 až 100 žáků.');
+ return {format:pupilCodeFormat,room:value.room.trim().slice(0,60),loginUrl:pupilLoginAddress(value.loginUrl),pupils};
+}
+function setupPupilCodeGenerator(panel){
+ const find=selector=>panel.querySelector(selector);
+ const room=find('#codes-room'),address=find('#codes-url'),names=find('#codes-names'),file=find('#codes-file');
+ const cards=find('#pupil-code-cards'),status=find('#codes-status'),actions=find('#codes-actions');
+ let batch=null;
+ function render(next){
+  const fragment=document.createDocumentFragment();
+  for(const pupil of next.pupils){
+   const name=pupil.name,link=pupilLoginLink(next.loginUrl,pupil.code);
+   const card=document.createElement('article');card.className='pupil-code-card';
+   const qr=document.createElement('canvas');qr.setAttribute('role','img');qr.setAttribute('aria-label','QR kód pro žáka '+name);
+   drawPupilQR(qr,link);
+   const info=document.createElement('div'),heading=document.createElement('h3');
+   heading.textContent=name;info.append(heading);
+   if(next.room){
+    const group=document.createElement('p');group.className='pupil-code-room';group.textContent=next.room;info.append(group);
+   }
+   const code=document.createElement('p');code.className='pupil-code-value';code.textContent='Kód '+pupil.code;info.append(code);
+   const linkEl=document.createElement('a');linkEl.href=link;linkEl.textContent=next.loginUrl;
+   linkEl.target='_blank';linkEl.rel='noopener noreferrer';info.append(linkEl);
+   card.append(info,qr);fragment.append(card);
+  }
+  batch=next;
+  cards.replaceChildren(fragment);actions.hidden=false;
+  status.textContent='Připraveno kódů: '+next.pupils.length+'. Soubor s kódy pak načti ve správě třídy.';
+ }
+ function attempt(action){
+  try{action();status.classList.remove('err')}
+  catch(error){status.textContent=error.message;status.classList.add('err')}
+ }
+ find('#codes-generate').onclick=()=>attempt(()=>{
+  const loginUrl=pupilLoginAddress(address.value),pupils=parseCodeNames(names.value);
+  const label=room.value.trim();
+  render({format:pupilCodeFormat,room:label,loginUrl,pupils:buildPupilCodes(pupils,batch?.room===label?batch.pupils:[])});
+ });
+ file.onchange=async()=>{
+  if(!file.files[0])return;
+  try{
+   if(file.files[0].size>100000)throw Error('Vyber menší soubor s kódy.');
+   const next=readPupilCodeBatch(JSON.parse(await file.files[0].text()));
+   attempt(()=>{
+    render(next);room.value=next.room;address.value=next.loginUrl;
+    names.value=next.pupils.map(pupil=>pupil.name).join('\n');
+   });
+  }catch(error){status.textContent=error.message;status.classList.add('err')}
+  finally{file.value=''}
+ };
+ find('#codes-export').onclick=()=>{
+  if(!batch)return;
+  const blob=new Blob([JSON.stringify(batch,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');link.href=url;link.download='Pravopis-kody-zaku.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+ find('#codes-print').onclick=()=>{
+  if(!batch)return;
+  document.body.dataset.print='codes';window.print();
+ };
+}
+setupPupilCodeGenerator(document.getElementById("pupil-codes"));
+</script></body></html>
