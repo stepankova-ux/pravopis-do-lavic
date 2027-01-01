@@ -264,7 +264,7 @@ globalThis.tyden = (() => {
    store.write('login','login:'+loginCode,pupil.code);
    store.write('p','p:'+pupil.code,{...pupil,loginCode});
   }
-  if(['class','move','pupil','pupils','import-pupil-codes','assign','threshold'].includes(b.action))
+  if(['class','move','pupil','pupils','import-pupil-codes','assign','assign-article','threshold'].includes(b.action))
    requireInput(!isArchivedRoom(store,room),'Tato třída je v archivu. Nejdřív ji obnov.');
   if(b.action==='bank')store.write('bank','bank',String(b.source));
   if(b.action==='training-topics'){
@@ -330,6 +330,18 @@ globalThis.tyden = (() => {
    const pupil=store.read('p:'+b.code);requireInput(pupil,'Neznámý žák.');
    store.write('p','p:'+b.code,{...pupil,name:displayedPupilName(b)});
   }
+  if(b.action==='assign-article'){
+   requireInput(typeof b.id==='string'&&b.id.length>0&&b.id.length<=100,'Úkol nemá platný identifikátor.');
+   requireInput(knownRooms(store).has(room),'Vyber dostupnou třídu.');
+   const existing=store.read('a:'+b.id);
+   if(existing)requireInput(existing.kind===hledani.kind&&(existing.room||'')===room,'Úkol už existuje.');
+   else{
+    let article;
+    try{article=hledani.validate(b.title,b.text,b.faults)}catch(error){requireInput(false,error.message)}
+    requireInput(!b.due||deadline(b.due),'Zadej platný termín.');
+    store.write('a','a:'+b.id,{...article,id:b.id,room,kind:hledani.kind,due:b.due||'',created:now});
+   }
+  }
   if(b.action==='assign'&&!store.read('a:'+b.id)){
    const title=String(b.title||'').trim(),rows=assertRows(b.rows);
    requireInput(title&&title.length<=150,'Vyplň název úkolu do 150 znaků.');
@@ -385,6 +397,19 @@ globalThis.tyden = (() => {
  }
  function studentAction(store,b,student,now){
   const code=student.code,room=student.room||'';
+  if(b.action==='submit-article'){
+   const task=taskFor(store,student,b.task);
+   requireInput(task.kind===hledani.kind,'Tento úkol není hledání chyb v textu.');
+   const id='r:'+code+':task:'+task.id;
+   const saved=store.read(id);
+   if(saved)return saved;
+   requireInput(hledani.validSelection(task.text,b.selected),'Označ přesně čtyři různá slova z článku.');
+   const selected=b.selected.slice().sort((a,b)=>a-b);
+   const {score}=hledani.grade(task.text,task.faults,selected);
+   const result={code,room,task:task.id,title:task.title,date:now,kind:task.kind,text:task.text,
+    faults:task.faults,selected,score,total:hledani.size,rows:[],answers:[]};
+   store.write('r',id,result);return result;
+  }
   if(b.action==='word-understood'){
    const entry=store.read(String(b.entry||''));
    requireInput(entry?.code===code&&typeof entry.word==='string','Slovo už není dostupné.');
@@ -396,6 +421,7 @@ globalThis.tyden = (() => {
   }
   if(b.action==='word-note'){
    const task=b.task?taskFor(store,student,b.task):null;
+   requireInput(task?.kind!=='find-errors','Tento úkol se řeší výběrem slov.');
    const index=Number(b.row);
    requireInput(Number.isInteger(index)&&index>=0,'Spojení už není otevřené.');
    if(task?.weekly){
@@ -469,6 +495,7 @@ globalThis.tyden = (() => {
   }
   if(b.action==='finish'){
    const task=b.task?taskFor(store,student,b.task):null;
+   requireInput(task?.kind!=='find-errors','Tento úkol odevzdej výběrem slov.');
    requireInput(!task?.weekly,'Týdenní pokus odevzdej ze svého rozpracovaného úkolu.');
    const draft=task&&store.read('word-draft:'+JSON.stringify([code,task.id,String(b.id).slice(0,50)]));
    const rows=assertRows(task?(draft?.rows||task.rows):b.rows),expected=rows.flatMap(gapsOf);
@@ -485,6 +512,10 @@ globalThis.tyden = (() => {
   const threshold=store.read('threshold:'+room)?.amount||0;
   const grade=gradeState(history,entries,threshold,room);
   const tasks=store.list('a').filter(task=>(task.room||'')===room).map(task=>{
+   if(task.kind==='find-errors'){
+    const {id,title,room,due,created,kind,text}=task;
+    return {id,title,room,due,created,kind,text,total:hledani.size};
+   }
    if(!task.weekly)return task;
    const state=store.read(weeklyStateKey(code,task.id));
    return {weekly:true,id:task.id,title:task.title,room,due:task.due,created:task.created,limit:task.limit,

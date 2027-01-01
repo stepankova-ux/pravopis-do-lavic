@@ -39,6 +39,7 @@ function classErrors(results){
 }
 function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
  clear();btn('Zpět na přehled',home,view);const s=section('Zadat úkol · '+roomLabel(room));
+ if(!seed)btn('Zadat hledání chyb v textu',()=>articleComposer(room),s);
  const savedTemplate=model.tasks.filter(task=>task.weekly&&task.template&&(task.room||'')===room)
   .sort((a,b)=>b.created-a.created)[0];
  const preset=copied?.weekly?copied:!seed?savedTemplate:null;
@@ -95,6 +96,32 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
    precise:choose?.precise()??copied?.precise});
   activeTab='Přehled';activeRoom=room;activePupil='';await home();
  },s);
+}
+function articleComposer(room,preset){
+ clear();btn('Zpět na přehled',home,view);
+ const panel=section('Najdi chyby v textu · '+roomLabel(room));
+ const due=field('Odevzdat do',panel,'','date');
+ const editor=elem('div','',panel);editor.className='hunt-editor';
+ const draft=hledani.editor(editor,preset);
+ const actions=elem('div','',panel);actions.className='hunt-actions';
+ const preview=elem('div','',panel);
+ btn('Náhled pro žáka',()=>{
+  const article=draft.get();
+  preview.replaceChildren();elem('h3','Zkušební náhled',preview);
+  const sample=elem('div','',preview);
+  hledani.solve(sample,article.text,async selected=>({...article,selected}),result=>{
+   sample.replaceChildren();hledani.result(sample,result);
+  });
+ },actions);
+ const id=uid();
+ btn('Zadat třídě',async()=>{
+  const article=draft.get();
+  const data=await api('assign-article',{id,room,due:due.value,...article});
+  if(!data.tasks?.some(task=>task.id===id&&task.kind===hledani.kind))
+   throw Error('Nejdřív aktualizuj Cloudflare Worker pro hledání chyb.');
+  activeTab='Přehled';activeRoom=room;activePupil='';await home();
+ },actions);
+ hledani.printControls(actions,draft.get);
 }
 function pupilCodeImport(roster,room){
  const panel=elem('details','',roster);elem('summary','Načíst kódy z offline generátoru',panel);
@@ -314,7 +341,7 @@ function previewClass(room){
  for(const task of available){
   const row=elem('article','',tasks);elem('h3',task.title,row);
   elem('p',(task.due?'Do '+new Date(task.due+'T12:00:00').toLocaleDateString('cs-CZ'):'Bez termínu')+
-   ' · '+taskCount(task)+' doplnění · '+taskTopics(task).map(categoryLabel).join(' · '),row);
+   ' · '+taskSizeLabel(task)+' · '+taskTopics(task).map(categoryLabel).join(' · '),row);
  }
  const training=section('Dostupné jevy pro volný trénink');
  const topics=(model.trainingSettings||[]).find(setting=>setting.room===room)?.topics;
@@ -545,8 +572,12 @@ function pupilErrors(results){
  box.append(body);
  function render(){
   body.replaceChildren();
-  const entries=errorsByGap(select.value?results.filter(row=>row.task===select.value):results);
-  if(!entries.length){elem('p','V tomto výběru zatím nejsou zaznamenané chyby.',body);return}
+  const selection=select.value?results.filter(row=>row.task===select.value):results;
+  const entries=errorsByGap(selection);
+  const articles=selection.filter(row=>row.kind===hledani.kind&&row.score<row.total);
+  if(!entries.length&&!articles.length){elem('p','V tomto výběru zatím nejsou zaznamenané chyby.',body);return}
+  for(const entry of articles)detail(body,entry.title,entry);
+  if(!entries.length)return;
   const list=elem('ol','',body);list.className='error-list';
   for(const entry of entries)renderError(list,entry,true);
   const topics=[...new Set(entries.map(entry=>tyden.rowTopics(entry.row)[entry.gap]))];
@@ -559,6 +590,34 @@ function pupilErrors(results){
   },body);
  }
  select.onchange=render;render();
+}
+function articleClassResults(host,task,results){
+ if(!results.length)return;
+ const panel=elem('details','',host);panel.className='weekly-summary';
+ elem('summary','Chyby podle slov',panel);
+ const words=hledani.tokens(task.text),targets=new Map(task.faults.map(item=>[item.index,0])),mistaken=new Map();
+ const context=index=>{
+  const word=words[index].word;
+  if(words.filter(item=>item.word.toLocaleLowerCase('cs')===word.toLocaleLowerCase('cs')).length===1)return '';
+  const start=words[Math.max(0,index-2)].at;
+  const end=words[Math.min(words.length-1,index+2)];
+  return ' · „'+task.text.slice(start,end.at+end.word.length)+'“';
+ };
+ for(const result of results){
+  const selected=new Set(result.selected);
+  for(const [index,count] of targets){if(selected.has(index))targets.set(index,count+1)}
+  for(const index of selected){if(!targets.has(index))mistaken.set(index,(mistaken.get(index)||0)+1)}
+ }
+ const correct=elem('ul','',panel);
+ for(const {index,correction} of task.faults){
+  const count=targets.get(index);
+  elem('li',words[index].word+' → '+correction+' · našlo '+count+' z '+results.length+' · přehlédlo '+(results.length-count)+context(index),correct);
+ }
+ if(mistaken.size){
+  elem('h4','Označeno omylem',panel);
+  const extras=elem('ul','',panel);
+  for(const [index,count] of [...mistaken].sort((a,b)=>b[1]-a[1]))elem('li',words[index].word+' · '+pupilCountLabel(count)+context(index),extras);
+ }
 }
 function classVocabulary(room){
  const items=new Map();
@@ -712,7 +771,7 @@ function dashboard(){
   const identity=elem('div','',item);identity.className='assignment-identity';elem('h3',t.title,identity);
   const names=taskTopics(t);
   elem('p',names.map(categoryLabel).join(' · '),identity);
-  elem('small',[t.created?'Zadáno '+new Date(t.created).toLocaleDateString('cs-CZ'):'',taskCount(t)+' doplnění'].filter(Boolean).join(' · '),identity);
+  elem('small',[t.created?'Zadáno '+new Date(t.created).toLocaleDateString('cs-CZ'):'',taskSizeLabel(t)].filter(Boolean).join(' · '),identity);
   const deadline=elem('div','',item);deadline.className='assignment-date';elem('small','Termín',deadline).className='mobile-caption';
   elem('span',t.due?new Date(t.due+'T12:00:00').toLocaleDateString('cs-CZ'):'Bez termínu',deadline);
   const allAttempts=assigned.filter(r=>r.task===t.id);
@@ -731,6 +790,7 @@ function dashboard(){
   const d=elem('details','',completion);const toggle=elem('summary',codes.size+' z '+pupils.length,d);toggle.setAttribute('aria-label','Odevzdalo '+codes.size+' z '+pupils.length);
   const meter=elem('progress','',completion);meter.max=pupils.length||1;meter.value=codes.size;meter.setAttribute('aria-label','Odevzdané úkoly');
   elem('p',pending.length?'Čekáme na: '+pending.map(p=>p.name).join(', '):'Všichni odevzdali.',d);
+  if(t.kind===hledani.kind)articleClassResults(item,t,passed);
   if(t.weekly){
    const tools=elem('div','',item);tools.className='weekly-summary';
    if(pastDue(t))weeklySummary(tools,t,pupils);
@@ -741,10 +801,16 @@ function dashboard(){
   }
   const others=rooms.filter(r=>r!==activeRoom);
   if(others.length){const cp=elem('details','',item);cp.className='copy-task';elem('summary','Zadat také jiné třídě',cp);
-   const dest=dropdown(cp,'Třída',others.map(r=>[r,roomLabel(r)]),others[0]);btn('Připravit kopii',()=>composer(dest.value,t.rows,null,t.title,t),cp)}
+   const dest=dropdown(cp,'Třída',others.map(r=>[r,roomLabel(r)]),others[0]);
+   btn('Připravit kopii',()=>t.kind===hledani.kind?articleComposer(dest.value,t):composer(dest.value,t.rows,null,t.title,t),cp)}
  }
  const stats=errorsByGap(assigned),errors=section('Nejčastější chyby');errors.className='error-panel';
- if(!stats.length){elem('p',assigned.length?'V odevzdaných úkolech nejsou žádné chyby.':'Přehled chyb se zobrazí po prvním odevzdání úkolu.',errors);return}
+ if(!stats.length){
+  const articles=assigned.some(row=>row.kind===hledani.kind);
+  elem('p',articles?'Výsledky hledání chyb najdeš u daného úkolu pod položkou Chyby podle slov.':
+   assigned.length?'V odevzdaných úkolech nejsou žádné chyby.':'Přehled chyb se zobrazí po prvním odevzdání úkolu.',errors);
+  return;
+ }
  const list=elem('ol','',errors);list.className='error-list';
  for(const e of stats.slice(0,3))renderError(list,e,false);
  if(stats.length>3){const more=elem('details','',errors);elem('summary','Další spojení',more);

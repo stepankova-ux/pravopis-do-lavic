@@ -91,7 +91,7 @@ function studentOverview(progress,pending){
  const stats=elem('dl','',hero);stats.className='student-stats';
  for(const [label,value] of [
   ['Dokončená cvičení',progress.results.length],
-  ['Správná doplnění',progress.correct],
+  ['Správné odpovědi',progress.correct],
   ['Odznaky',progress.badges.length],
  ]){
   const tile=elem('div','',stats);
