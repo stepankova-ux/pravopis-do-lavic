@@ -44,11 +44,12 @@ function quickPracticeRows(bank){
  return rows.length?rows:pool.sort((a,b)=>a.count-b.count).slice(0,1);
 }
 
-function badgeIcon(result,host){
- const names=tyden.topicsOf(result.rows);
- const icon=elem('span',names.some(name=>name.startsWith('Velká'))?'Aa':names.some(name=>name.startsWith('Koncovky'))?'i/y':'✦',host);
- icon.className='badge-icon';
+function badgeIcon(host){
+ const icon=elem('span','',host);icon.className='badge-icon';
  icon.setAttribute('aria-hidden','true');
+ const face=elem('span','',icon);face.className='medal-face';
+ const paw=elem('span','',face);paw.className='medal-paw';
+ for(let i=0;i<4;i++)elem('i','',paw);
  return icon;
 }
 function fox(host){
@@ -75,7 +76,7 @@ function badgeCollection(progress){
  const grid=elem('div','',box);grid.className='badge-grid';
  for(const result of progress.badges){
   const card=elem('details','',grid);card.className='badge-card is-earned';
-  const heading=elem('summary','',card);badgeIcon(result,heading);
+  const heading=elem('summary','',card);badgeIcon(heading);
   elem('strong',result.title,heading);
   elem('small',new Date(result.date).toLocaleDateString('cs-CZ'),heading);
   const history=progress.results.filter(row=>row.task===result.task).slice().reverse();
@@ -100,7 +101,7 @@ function studentOverview(progress,pending){
  const next=elem('section','',columns);
  if(pending.length){
   elem('h2','Nejbližší úkol',next);
-  studentTask(next,pending[0]);
+  studentTask(next,pending[0].task,pending[0].attempts);
   if(pending.length>1)btn('Všechny úkoly ('+pending.length+')',()=>openStudentTab('Úkoly'),next).className='student-link';
  }else{
   elem('h2','Pusť se do tréninku',next);
@@ -109,7 +110,7 @@ function studentOverview(progress,pending){
  }
  const goal=elem('section','',columns);goal.className='student-goal';
  elem('h2','Moje odznaky',goal);
- fox(goal);
+ if(progress.badges.length)badgeIcon(goal);else fox(goal);
  if(progress.badges.length)elem('p','Naposledy získaný · '+progress.badges[0].title,goal);
  else elem('p','Zvládni týdenní úkol na 100 % do termínu a získáš svůj první odznak.',goal);
  bonusProgress(goal);

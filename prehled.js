@@ -1,5 +1,5 @@
 'use strict';
-let activeRoom='',activePupil='',activeTab='Přehled',editorSearch='';
+let activeRoom='',activePupil='',activeTab='Přehled',editorSearch='',classSettingsRoom=null;
 const roomLabel=name=>name||'Původní třída';
 function mix(rows){
  const copy=rows.slice();for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}return copy;
@@ -8,22 +8,17 @@ function dropdown(parent,label,options,value){
  const l=elem('label',label+' ',parent),select=elem('select','',l);
  for(const [key,text] of options){const o=elem('option',text,select);o.value=key}select.value=value;return select;
 }
-function taskInfo(task,host){
- const date=value=>new Date(value).toLocaleDateString('cs-CZ');
- const due=task.due?date(task.due+'T12:00:00'):'bez termínu';
- elem('div',(task.created?'Zadáno '+date(task.created):'Datum zadání neuvedeno')+' · Odevzdat do: '+due,host).className='meta';
- const names=taskTopics(task);
- elem('div',(names.length?names.map(categoryLabel).join(' · ')+' · ':'')+taskCount(task)+' doplnění',host).className='meta';
-}
-function reportControl(host,row,title,currentGap,attempt){
+function reportControl(host,row,title,currentGap,attempt,sent){
  const panel=elem('details','',host);panel.className='report-link';elem('summary','Nahlásit chybu',panel);
  const n=partsOf([row]).length;
  const gaps=dropdown(panel,'Místo',[['0','Celé spojení'],...Array.from({length:n},(_,i)=>[String(i+1),(i+1)+'. mezera'])],'0');
  panel.ontoggle=()=>{if(panel.open&&currentGap)gaps.value=String(currentGap())};
  const l=elem('label','Poznámka (nepovinná)',panel),note=elem('textarea','',l);note.maxLength=1000;
  const id=uid();btn('Odeslat hlášení',async()=>{
-  await api('report',{id,text:row.text,title,gap:Number(gaps.value),note:note.value.trim(),...attempt});panel.replaceWith(document.createTextNode('Hlášení odesláno.'));
+  await api('report',{id,text:row.text,title,gap:Number(gaps.value),note:note.value.trim(),...attempt});
+  panel.replaceWith(document.createTextNode('Hlášení odesláno.'));sent?.();
  },panel);
+ return panel;
 }
 function classErrors(results){
  const items=new Map();
@@ -67,7 +62,11 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
     if(choices.length)btn('Vyměnit',()=>{rows[i]=mix(choices)[0];draw()},li)}
   })}
   draw();
- }else choose=picker(s,preset?{topics:taskTopics(preset),total:taskCount(preset),combined:preset.combined}:null);
+ }else{
+  const quotas=preset?.precise?new Map():null;
+  if(quotas)for(const row of preset.rows)for(const topic of tyden.rowTopics(row))quotas.set(topic,(quotas.get(topic)||0)+1);
+  choose=picker(s,preset?{topics:taskTopics(preset),total:taskCount(preset),combined:preset.combined,quotas}:null);
+ }
  function plan(){
   const sample=rows||choose();
   const candidates=copied?.weekly?copied.pool:choose?choose.pool():[...sample,...projectedItems(groups,tyden.topicsOf(sample))];
@@ -92,7 +91,8 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
   if(weekly.checked&&!due.value)throw Error('U týdenního úkolu nastav termín.');
   const {sample,available}=plan();
   await api('assign',{id,title:title.value.trim(),due:due.value,rows:sample,room,weekly:weekly.checked,
-   limit:Number(limit.value)*60,pool:available,template:template.checked,combined:choose?.combined()||copied?.combined});
+   limit:Number(limit.value)*60,pool:available,template:template.checked,combined:choose?.combined()??copied?.combined,
+   precise:choose?.precise()??copied?.precise});
   activeTab='Přehled';activeRoom=room;activePupil='';await home();
  },s);
 }
@@ -123,13 +123,96 @@ function pupilCodeImport(roster,room){
   }catch(error){if(chosen===file.files[0])preview.textContent=error instanceof SyntaxError?'Soubor s kódy se nepodařilo přečíst.':error.message}
  };
 }
-function classAdministration(top,pupils,rooms){
+const pupilCountLabel=count=>count+(count===1?' žák':count>=2&&count<=4?' žáci':' žáků');
+const badgeCountLabel=count=>count+(count===1?' odznak':count>=2&&count<=4?' odznaky':' odznaků');
+function showClassSettings(room){
+ activeTab='Správa tříd';classSettingsRoom=room;
+ if(room!==null){activeRoom=room;activePupil=''}
+ return home().then(()=>view.querySelector('.teacher-head h2')?.focus());
+}
+function classesOverview(rooms){
+ const top=section('Všechny třídy');top.className='teacher-head';top.querySelector('h2').tabIndex=-1;
  const room=field('Nová třída',top);
  btn('Přidat třídu',async()=>{
   const name=room.value.trim();
   if(!name||rooms.includes(name))throw Error('Zadej nový název třídy.');
-  await api('class',{room:name});activeRoom=name;activePupil='';await home();
+  await api('class',{room:name});await showClassSettings(name);
  },top);
+ const classes=elem('div','',view);classes.className='class-directory';
+ const counts=new Map();
+ for(const pupil of model.pupils){const name=pupil.room||'';counts.set(name,(counts.get(name)||0)+1)}
+ const listed=rooms.filter(name=>name||counts.has(name)||rooms.length===1||model.tasks.some(task=>!task.room));
+ for(const name of listed){
+  const tile=btn('',()=>showClassSettings(name),classes);tile.className='class-tile';
+  elem('strong',roomLabel(name),tile);
+  elem('span',pupilCountLabel(counts.get(name)||0),tile);
+  const arrow=elem('span','›',tile);arrow.className='class-tile-arrow';arrow.setAttribute('aria-hidden','true');
+ }
+ trainingSettings(listed);
+}
+function trainingSettings(rooms,room=null){
+ const bulk=room===null,box=section(bulk?'Hromadné nastavení volného tréninku':'Volný trénink');
+ const published=model.bank?parseBank(model.bank):[];
+ const available=categoryNames(published);
+ const saved=(model.trainingSettings||[]).find(setting=>setting.room===room)?.topics??null;
+ const classControls=[];
+ if(bulk){
+  const targets=elem('fieldset','',box);elem('legend','Třídy pro uložení',targets);
+  const all=field('Všechny třídy',targets,'','checkbox');
+  for(const name of rooms)classControls.push({name,control:field(roomLabel(name),targets,'','checkbox')});
+  all.onchange=()=>{for(const {control} of classControls)control.checked=all.checked};
+  for(const {control} of classControls)control.onchange=()=>{
+   const selected=classControls.filter(item=>item.control.checked).length;
+   all.checked=selected===classControls.length;all.indeterminate=selected>0&&!all.checked;
+  };
+ }
+ const inherited=field('Použít všechny jevy ze společné nabídky',box,'','checkbox');inherited.checked=!bulk&&saved===null;
+ const topics=elem('fieldset','',box);elem('legend','Dostupné jevy',topics);
+ const options=available.map(name=>{
+  const control=field(categoryLabel(name),topics,'','checkbox');control.checked=!bulk&&(saved===null||saved.includes(name));
+  return {name,control};
+ });
+ if(!available.length){
+  elem('p','Společná nabídka je zatím prázdná. Spojení zpřístupníš v Databázi.',topics);
+  btn('Otevřít Databázi',()=>{activeTab='Databáze';return home()},topics);
+ }
+ const update=()=>{topics.hidden=inherited.checked};
+ inherited.onchange=update;update();
+ btn(bulk?'Uložit vybraným třídám':'Uložit volný trénink',async()=>{
+  const target=bulk?classControls.filter(item=>item.control.checked).map(item=>item.name):[room];
+  if(!target.length)throw Error('Vyber alespoň jednu třídu.');
+  const selection=options.filter(item=>item.control.checked).map(item=>item.name);
+  // Keep the class preference for a topic temporarily missing from the shared offer.
+  if(!bulk&&saved)selection.push(...saved.filter(name=>!available.includes(name)));
+  const data=await api('training-topics',{rooms:target,topics:inherited.checked?null:selection});
+  if(!data.trainingSettings)throw Error('Nastavení tréninku vyžaduje novou verzi Cloudflare Workeru.');
+  if(bulk)await home();
+  msg.textContent=bulk?'Výběr je uložený pro vybrané třídy.':'Výběr pro třídu je uložený.';
+ },box);
+}
+function classBadges(pupils){
+ const box=section('Odznaky žáků');box.className='class-badges';
+ const byPupil=new Map(pupils.map(pupil=>[pupil.code,[]]));
+ for(const result of model.results)byPupil.get(result.code)?.push(result);
+ const badges=pupils.map(pupil=>({pupil,earned:tyden.schoolBadges(byPupil.get(pupil.code)).reverse()}));
+ const total=badges.reduce((count,row)=>count+row.earned.length,0);
+ elem('p',pupils.length?'Celkem '+badgeCountLabel(total):'V této třídě zatím nejsou žádní žáci.',box);
+ for(const {pupil,earned} of badges){
+  const detail=elem('details','',box),label=elem('summary','',detail);
+  elem('span',pupil.name,label);elem('strong',badgeCountLabel(earned.length),label);
+  if(!earned.length)elem('p','Zatím žádný odznak.',detail);
+  else{
+   const list=elem('ul','',detail);
+   for(const award of earned)elem('li',award.title+' · '+new Date(award.date).toLocaleDateString('cs-CZ'),list);
+  }
+ }
+}
+function classAdministration(pupils,rooms){
+ const top=section(roomLabel(activeRoom));top.className='teacher-head class-settings-head';top.querySelector('h2').tabIndex=-1;
+ elem('p',pupilCountLabel(pupils.length),top);
+ btn('Všechny třídy',()=>showClassSettings(null),top).className='teacher-head-link';
+ classBadges(pupils);
+ trainingSettings(rooms,activeRoom);
  const bonus=section('Odznaky a klasifikace');
  const threshold=model.thresholds.find(item=>item.room===activeRoom)?.amount||0;
  const enabled=field('Bonusová jednička za odznaky',bonus,'','checkbox');enabled.checked=threshold>0;
@@ -265,9 +348,17 @@ function dashboard(){
  const tasks=model.tasks.filter(t=>(t.room||'')===activeRoom).sort((a,b)=>(b.created||0)-(a.created||0));
  const reports=(model.reports||[]).filter(r=>(r.room||'')===activeRoom&&!r.resolved);
  const nav=elem('nav','',view);
- for(const tab of ['Přehled','Správa třídy','Databáze','Hlášení']){
-  const b=btn(tab+(tab==='Hlášení'&&reports.length?' ('+reports.length+')':''),()=>{activeTab=tab;return home()},nav);
+ for(const tab of ['Přehled','Správa tříd','Databáze','Hlášení']){
+  const b=btn(tab+(tab==='Hlášení'&&reports.length?' ('+reports.length+')':''),()=>{
+   if(tab==='Správa tříd')return showClassSettings(null);
+   activeTab=tab;return home();
+  },nav);
   b.setAttribute('aria-current',tab===activeTab?'page':'false');
+ }
+ if(activeTab==='Správa tříd'){
+  if(classSettingsRoom===null||!rooms.includes(classSettingsRoom))classesOverview(rooms);
+  else classAdministration(pupils,rooms);
+  return;
  }
  const top=section(activeTab==='Přehled'?'Přehled třídy':activeTab);top.className='teacher-head';
  const roomSelect=dropdown(top,'Třída',rooms.map(r=>[r,roomLabel(r)]),activeRoom);
@@ -291,11 +382,9 @@ function dashboard(){
    btn('Označit jako vyřešené',async()=>{await api('resolve',{id:r.id});await home()},card);
   }return;
  }
- if(activeTab==='Správa třídy'){
-  classAdministration(top,pupils,rooms);return;
- }
  const filter=dropdown(top,'Žák',[['','Celá třída'],...pupils.map(p=>[p.code,p.name])],activePupil);
  filter.onchange=()=>{activePupil=filter.value;home()};
+ btn('Nastavení třídy',()=>showClassSettings(activeRoom),top).className='teacher-head-link';
  btn('Zadat úkol',()=>composer(activeRoom),top);
  if(activePupil){
   const pupil=pupils.find(p=>p.code===activePupil);

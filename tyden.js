@@ -223,6 +223,14 @@ globalThis.tyden = (() => {
   const room=String(b.room||'').trim();
   let codeImport;
   if(b.action==='bank')store.write('bank','bank',String(b.source));
+  if(b.action==='training-topics'){
+   const rooms=new Set(['',...store.list('c'),...store.list('p').map(person=>person.room||'')]);
+   requireInput(Array.isArray(b.rooms)&&b.rooms.length&&b.rooms.every(name=>rooms.has(name)),'Vyber alespoň jednu dostupnou třídu.');
+   requireInput(b.topics===null||Array.isArray(b.topics)&&b.topics.every(topic=>typeof topic==='string'&&topic.trim()),
+    'Vyber platné pravopisné jevy.');
+   const topics=b.topics===null?null:[...new Set(b.topics)];
+   for(const name of new Set(b.rooms))store.write('training','training:'+name,{room:name,topics});
+  }
   if(b.action==='class'&&room)store.write('c','c:'+room,room);
   if(b.action==='move'){
    const pupil=store.read('p:'+b.code);requireInput(pupil,'Neznámý žák.');
@@ -274,7 +282,7 @@ globalThis.tyden = (() => {
     task.pool=compatible(assertRows(b.pool),rows);
     requireInput(poolSize(task.pool,rows)>=1,'V balíčku není dost různých spojení.');
     task.roster=store.list('p').filter(p=>(p.room||'')===room).map(p=>p.code);
-    task.combined=Boolean(b.combined);task.template=Boolean(b.template);
+    task.combined=Boolean(b.combined);task.precise=Boolean(b.precise);task.template=Boolean(b.template);
    }
    store.write('a','a:'+task.id,task);
   }
@@ -310,7 +318,7 @@ globalThis.tyden = (() => {
     store.write('grade',id,{room,code:pupil.code,date:now,tasks:available.pending.slice(0,threshold).map(row=>row.task)});
    }
   }
-  return {now,classes:store.list('c'),reports:store.list('h'),bank:store.read('bank')||'',pupils:store.list('p'),tasks:store.list('a'),results:historyFor(store),thresholds:store.list('threshold'),grades:store.list('grade'),codeImport};
+  return {now,classes:store.list('c'),reports:store.list('h'),bank:store.read('bank')||'',pupils:store.list('p'),tasks:store.list('a'),results:historyFor(store),thresholds:store.list('threshold'),grades:store.list('grade'),trainingSettings:store.list('training'),codeImport};
  }
  function studentAction(store,b,student,now){
   const code=student.code,room=student.room||'';
@@ -375,7 +383,7 @@ globalThis.tyden = (() => {
    return {weekly:true,id:task.id,title:task.title,room,due:task.due,created:task.created,limit:task.limit,
     total:count(task.rows),topics:topicsOf(task.rows),active:Boolean(state?.active)};
   });
-  return {now,bank:store.read('bank')||'',name:student.name,tasks,history,done:[...new Set(history.filter(row=>row.task).map(row=>row.task))],
+  return {now,bank:store.read('bank')||'',trainingTopics:store.read('training:'+room)?.topics??null,name:student.name,tasks,history,done:[...new Set(history.filter(row=>row.task).map(row=>row.task))],
    bonus:{threshold,count:threshold?grade.pending.length%threshold:0,waiting:grade.available,recorded:entries.filter(entry=>entry.room===room).length}};
  }
  function route(store,b,{admin=false,key,now=Date.now()}){
