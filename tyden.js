@@ -219,21 +219,38 @@ globalThis.tyden = (() => {
   'Cvičení nemá platná spojení.');
   return rows;
  }
+ function knownRooms(store){
+  return new Set(['',...store.list('c'),...store.list('p').map(p=>p.room||''),...store.list('a').map(task=>task.room||'')]);
+ }
+ function isArchivedRoom(store,room){return Boolean(store.read('room-status:'+room)?.archived)}
  function adminAction(store,b,now){
   const room=String(b.room||'').trim();
   let codeImport;
+  if(['class','move','pupil','pupils','import-pupil-codes','assign','threshold'].includes(b.action))
+   requireInput(!isArchivedRoom(store,room),'Tato třída je v archivu. Nejdřív ji obnov.');
   if(b.action==='bank')store.write('bank','bank',String(b.source));
   if(b.action==='training-topics'){
-   const rooms=new Set(['',...store.list('c'),...store.list('p').map(person=>person.room||'')]);
-   requireInput(Array.isArray(b.rooms)&&b.rooms.length&&b.rooms.every(name=>rooms.has(name)),'Vyber alespoň jednu dostupnou třídu.');
+   const rooms=knownRooms(store);
+   requireInput(Array.isArray(b.rooms)&&b.rooms.length&&b.rooms.every(name=>rooms.has(name)&&!isArchivedRoom(store,name)),'Vyber alespoň jednu dostupnou třídu.');
    requireInput(b.topics===null||Array.isArray(b.topics)&&b.topics.every(topic=>typeof topic==='string'&&topic.trim()),
     'Vyber platné pravopisné jevy.');
    const topics=b.topics===null?null:[...new Set(b.topics)];
    for(const name of new Set(b.rooms))store.write('training','training:'+name,{room:name,topics});
   }
   if(b.action==='class'&&room)store.write('c','c:'+room,room);
+  if(b.action==='archive-class'||b.action==='restore-class'){
+   const name=b.room;
+   requireInput(typeof name==='string'&&knownRooms(store).has(name),'Neznámá třída.');
+   store.write('room-status','room-status:'+name,{room:name,archived:b.action==='archive-class'});
+  }
+  if(b.action==='archive-pupil'||b.action==='restore-pupil'){
+   const pupil=store.read('p:'+b.code);requireInput(pupil,'Neznámý žák.');
+   requireInput(!isArchivedRoom(store,pupil.room||''),'Tato třída je v archivu. Nejdřív ji obnov.');
+   store.write('p','p:'+pupil.code,{...pupil,archived:b.action==='archive-pupil'});
+  }
   if(b.action==='move'){
    const pupil=store.read('p:'+b.code);requireInput(pupil,'Neznámý žák.');
+   requireInput(!pupil.archived&&!isArchivedRoom(store,pupil.room||''),'Nejdřív obnov žáka nebo jeho třídu z archivu.');
    store.write('p','p:'+b.code,{...pupil,room});
   }
   if(b.action==='resolve'){
@@ -254,6 +271,7 @@ globalThis.tyden = (() => {
    requireInput(b.format==='pravopis-kody-v1'&&Array.isArray(b.pupils)&&b.pupils.length>0&&b.pupils.length<=100,
     'Vyber soubor s 1 až 100 kódy z offline generátoru.');
    const seen=new Set(),newPupils=[];
+   let archived=0;
    for(const entry of b.pupils){
     const code=entry?.code;
     requireInput(typeof code==='string'&&/^[a-f0-9]{16}$/.test(code)&&!seen.has(code),'Soubor obsahuje neplatný nebo opakovaný kód.');
@@ -261,9 +279,11 @@ globalThis.tyden = (() => {
     const name=displayedPupilName(entry),existing=store.read('p:'+code);
     requireInput(!existing||existing.name===name&&(existing.room||'')===room,'Některý kód už patří jinému žákovi nebo jiné třídě.');
     if(!existing)newPupils.push({code,name,room});
+    else if(existing.archived)archived++;
    }
    for(const pupil of newPupils)store.write('p','p:'+pupil.code,pupil);
    codeImport={added:newPupils.length,existing:b.pupils.length-newPupils.length};
+   if(archived)codeImport.archived=archived;
   }
   if(b.action==='rename-pupil'){
    const pupil=store.read('p:'+b.code);requireInput(pupil,'Neznámý žák.');
@@ -281,7 +301,7 @@ globalThis.tyden = (() => {
     task.weekly=true;task.limit=limit;
     task.pool=compatible(assertRows(b.pool),rows);
     requireInput(poolSize(task.pool,rows)>=1,'V balíčku není dost různých spojení.');
-    task.roster=store.list('p').filter(p=>(p.room||'')===room).map(p=>p.code);
+    task.roster=store.list('p').filter(p=>(p.room||'')===room&&!p.archived).map(p=>p.code);
     task.combined=Boolean(b.combined);task.precise=Boolean(b.precise);task.template=Boolean(b.template);
    }
    store.write('a','a:'+task.id,task);
@@ -318,7 +338,8 @@ globalThis.tyden = (() => {
     store.write('grade',id,{room,code:pupil.code,date:now,tasks:available.pending.slice(0,threshold).map(row=>row.task)});
    }
   }
-  return {now,classes:store.list('c'),reports:store.list('h'),bank:store.read('bank')||'',pupils:store.list('p'),tasks:store.list('a'),results:historyFor(store),thresholds:store.list('threshold'),grades:store.list('grade'),trainingSettings:store.list('training'),codeImport};
+  return {now,classes:store.list('c'),archivedRooms:store.list('room-status').filter(item=>item.archived).map(item=>item.room),
+   reports:store.list('h'),bank:store.read('bank')||'',pupils:store.list('p'),tasks:store.list('a'),results:historyFor(store),thresholds:store.list('threshold'),grades:store.list('grade'),trainingSettings:store.list('training'),codeImport};
  }
  function studentAction(store,b,student,now){
   const code=student.code,room=student.room||'';
@@ -389,7 +410,7 @@ globalThis.tyden = (() => {
  function route(store,b,{admin=false,key,now=Date.now()}){
   const typed=String(key||'').trim();
   const student=admin?null:store.read('p:'+typed)||(/^[0-9a-f]{16}$/i.test(typed)?store.read('p:'+typed.toLowerCase()):null);
-  requireInput(admin||student,'Nesprávný kód.');
+  requireInput(admin||student&&!student.archived&&!isArchivedRoom(store,student.room||''),'Nesprávný kód.');
   closeExpired(store,now);
   return admin?adminAction(store,b,now):studentAction(store,b,student,now);
  }

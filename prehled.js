@@ -106,7 +106,8 @@ function pupilCodeImport(roster,room){
   const data=await api('import-pupil-codes',{format:batch.format,pupils:batch.pupils,room});
   if(!data.codeImport)throw Error('Import kódů vyžaduje novou verzi Cloudflare Workeru.');
   await home();
-  msg.textContent='Přidáno: '+data.codeImport.added+' · Již v této třídě: '+data.codeImport.existing;
+  msg.textContent='Přidáno: '+data.codeImport.added+' · Již v této třídě: '+data.codeImport.existing+
+   (data.codeImport.archived?' · V archivu: '+data.codeImport.archived:'');
  },panel);save.disabled=true;
  file.onchange=async()=>{
   const chosen=file.files[0];batch=null;save.disabled=true;preview.textContent='';
@@ -130,25 +131,66 @@ function showClassSettings(room){
  if(room!==null){activeRoom=room;activePupil=''}
  return home().then(()=>view.querySelector('.teacher-head h2')?.focus());
 }
-function classesOverview(rooms){
+async function changeArchive(action,data){
+ const updated=await api(action,data);
+ if(!Array.isArray(updated.archivedRooms))throw Error('Odebírání vyžaduje aktualizaci Cloudflare Workeru.');
+}
+function archivedPupil(host,pupil,results,canRestore){
+ const entry=elem('details','',host);entry.className='archived-entry';
+ elem('summary',pupil.name+(pupil.archived&&!canRestore?' · odebraný žák':''),entry);
+ if(canRestore)btn('Obnovit žáka',async()=>{
+  await changeArchive('restore-pupil',{code:pupil.code});await home();
+  msg.textContent='Žák je zpět ve třídě a může se přihlásit původním kódem.';
+ },entry);
+ let rendered=false;
+ entry.addEventListener('toggle',()=>{
+  if(!entry.open||rendered)return;
+  rendered=true;
+  const history=results.filter(result=>result.code===pupil.code);
+  elem('p',badgeCountLabel(tyden.schoolBadges(history).length),entry);
+  if(!history.length)elem('p','Zatím žádné odevzdané cvičení.',entry);
+  else for(const result of history.sort((a,b)=>b.date-a.date))detail(entry,result.title,result);
+ });
+}
+function classesOverview(rooms,allRooms,archivedRooms){
  const top=section('Všechny třídy');top.className='teacher-head';top.querySelector('h2').tabIndex=-1;
  const room=field('Nová třída',top);
  btn('Přidat třídu',async()=>{
   const name=room.value.trim();
-  if(!name||rooms.includes(name))throw Error('Zadej nový název třídy.');
+  if(!name)throw Error('Zadej název třídy.');
+  if(archivedRooms.has(name))throw Error('Třída s tímto názvem je v archivu. Můžeš ji obnovit.');
+  if(allRooms.includes(name))throw Error('Třída s tímto názvem už existuje.');
   await api('class',{room:name});await showClassSettings(name);
  },top);
  const classes=elem('div','',view);classes.className='class-directory';
  const counts=new Map();
- for(const pupil of model.pupils){const name=pupil.room||'';counts.set(name,(counts.get(name)||0)+1)}
- const listed=rooms.filter(name=>name||counts.has(name)||rooms.length===1||model.tasks.some(task=>!task.room));
+ for(const pupil of model.pupils){if(!pupil.archived){const name=pupil.room||'';counts.set(name,(counts.get(name)||0)+1)}}
+ const listed=rooms.filter(name=>name||counts.has(name)||model.pupils.some(p=>!p.room)||rooms.length===1||model.tasks.some(task=>!task.room));
  for(const name of listed){
   const tile=btn('',()=>showClassSettings(name),classes);tile.className='class-tile';
   elem('strong',roomLabel(name),tile);
   elem('span',pupilCountLabel(counts.get(name)||0),tile);
   const arrow=elem('span','›',tile);arrow.className='class-tile-arrow';arrow.setAttribute('aria-hidden','true');
  }
- trainingSettings(listed);
+ if(listed.length)trainingSettings(listed);
+ else elem('p','Zatím nemáš žádnou aktivní třídu.',classes);
+ if(archivedRooms.size){
+  const archive=section('Odebrané třídy');archive.className='archive-panel';
+  const taskRooms=new Map(model.tasks.map(task=>[task.id,task.room||'']));
+  for(const name of archivedRooms){
+   const entry=elem('details','',archive);entry.className='archived-entry';
+   const results=model.results.filter(result=>(taskRooms.get(result.task)??(result.room||''))===name);
+   const participants=new Set(results.map(result=>result.code));
+   const pupils=model.pupils.filter(p=>(p.room||'')===name||participants.has(p.code)).sort((a,b)=>a.name.localeCompare(b.name,'cs'));
+   const count=pupils.filter(p=>(p.room||'')===name).length;
+   elem('summary',roomLabel(name)+' · '+pupilCountLabel(count),entry);
+   btn('Obnovit třídu',async()=>{
+    await changeArchive('restore-class',{room:name});await showClassSettings(name);
+    msg.textContent='Třída je zpět mezi aktivními třídami.';
+   },entry);
+   for(const pupil of pupils)archivedPupil(entry,pupil,results,false);
+  }
+ }
 }
 function trainingSettings(rooms,room=null){
  const bulk=room===null,box=section(bulk?'Hromadné nastavení volného tréninku':'Volný trénink');
@@ -207,8 +249,9 @@ function classBadges(pupils){
   }
  }
 }
-function classAdministration(pupils,rooms){
+function classAdministration(pupils,rooms,removed){
  const top=section(roomLabel(activeRoom));top.className='teacher-head class-settings-head';top.querySelector('h2').tabIndex=-1;
+ const roomName=activeRoom;
  elem('p',pupilCountLabel(pupils.length),top);
  btn('Všechny třídy',()=>showClassSettings(null),top).className='teacher-head-link';
  classBadges(pupils);
@@ -255,7 +298,21 @@ function classAdministration(pupils,rooms){
   btn('Uložit jméno',async()=>{await api('rename-pupil',{code:pupil.code,name:displayed.value});await home()},rename);
   const target=dropdown(detail,'Přesunout do',rooms.map(r=>[r,roomLabel(r)]),activeRoom);
   btn('Přesunout žáka',async()=>{await api('move',{code:pupil.code,room:target.value});await home()},detail);
+  btn('Odebrat žáka',async()=>{
+   if(!window.confirm('Odebrat žáka '+pupil.name+'? Jeho kód se vypne a výsledky zůstanou v archivu.'))return;
+   await changeArchive('archive-pupil',{code:pupil.code});await home();
+   msg.textContent='Žák byl přesunut do archivu. Jeho kód je vypnutý.';
+  },detail).className='archive-control';
  }
+ if(removed.length){
+  const archive=section('Odebraní žáci');archive.className='archive-panel';
+  for(const pupil of removed)archivedPupil(archive,pupil,model.results,true);
+ }
+ btn('Odebrat třídu',async()=>{
+  if(!window.confirm('Odebrat třídu '+roomLabel(roomName)+'? Přístupové kódy žáků této třídy se vypnou a výsledky zůstanou v archivu.'))return;
+  await changeArchive('archive-class',{room:roomName});await showClassSettings(null);
+  msg.textContent='Třída byla přesunuta do archivu. Přihlášení žáků této třídy je vypnuté.';
+ },top).className='teacher-head-link archive-control';
 }
 function classGrades(pupils){
  const threshold=model.thresholds.find(item=>item.room===activeRoom)?.amount||0;
@@ -342,11 +399,15 @@ function weeklySummary(host,task,pupils){
  }else elem('p','V prvních včas odevzdaných pokusech zatím nejsou zaznamenané chyby.',panel);
 }
 function dashboard(){
- const rooms=[...new Set(['',...(model.classes||[]),...model.pupils.map(p=>p.room||'')])];
- if(!rooms.includes(activeRoom))activeRoom='';
- const pupils=model.pupils.filter(p=>(p.room||'')===activeRoom).sort((a,b)=>a.name.localeCompare(b.name,'cs'));
+ const archivedRooms=new Set(model.archivedRooms||[]);
+ const allRooms=[...new Set(['',...(model.classes||[]),...model.pupils.map(p=>p.room||''),...model.tasks.map(task=>task.room||'')])];
+ const rooms=allRooms.filter(room=>!archivedRooms.has(room));
+ if(!rooms.includes(activeRoom)){activeRoom=rooms[0]??'';activePupil=''}
+ const members=model.pupils.filter(p=>(p.room||'')===activeRoom).sort((a,b)=>a.name.localeCompare(b.name,'cs'));
+ const pupils=members.filter(p=>!p.archived);
+ if(activePupil&&!pupils.some(p=>p.code===activePupil))activePupil='';
  const tasks=model.tasks.filter(t=>(t.room||'')===activeRoom).sort((a,b)=>(b.created||0)-(a.created||0));
- const reports=(model.reports||[]).filter(r=>(r.room||'')===activeRoom&&!r.resolved);
+ const reports=rooms.length?(model.reports||[]).filter(r=>(r.room||'')===activeRoom&&!r.resolved):[];
  const nav=elem('nav','',view);
  for(const tab of ['Přehled','Správa tříd','Databáze','Hlášení']){
   const b=btn(tab+(tab==='Hlášení'&&reports.length?' ('+reports.length+')':''),()=>{
@@ -356,13 +417,15 @@ function dashboard(){
   b.setAttribute('aria-current',tab===activeTab?'page':'false');
  }
  if(activeTab==='Správa tříd'){
-  if(classSettingsRoom===null||!rooms.includes(classSettingsRoom))classesOverview(rooms);
-  else classAdministration(pupils,rooms);
+  if(classSettingsRoom===null||!rooms.includes(classSettingsRoom))classesOverview(rooms,allRooms,archivedRooms);
+  else classAdministration(pupils,rooms,members.filter(p=>p.archived));
   return;
  }
  const top=section(activeTab==='Přehled'?'Přehled třídy':activeTab);top.className='teacher-head';
- const roomSelect=dropdown(top,'Třída',rooms.map(r=>[r,roomLabel(r)]),activeRoom);
- roomSelect.onchange=()=>{activeRoom=roomSelect.value;activePupil='';home()};
+ if(rooms.length){
+  const roomSelect=dropdown(top,'Třída',rooms.map(r=>[r,roomLabel(r)]),activeRoom);
+  roomSelect.onchange=()=>{activeRoom=roomSelect.value;activePupil='';home()};
+ }
  if(activeTab==='Databáze'){
   const bank=section('Databáze úloh'),vis=section('Společná nabídka pro volný trénink'),panel=elem('div','',vis);
   let selection=visibilityPanel(panel,model.bank);
@@ -381,6 +444,10 @@ function dashboard(){
    correctionControl(card,r);
    btn('Označit jako vyřešené',async()=>{await api('resolve',{id:r.id});await home()},card);
   }return;
+ }
+ if(!rooms.length){
+  elem('p','Zatím nemáš žádnou aktivní třídu.',top);
+  btn('Otevřít správu tříd',()=>showClassSettings(null),top);return;
  }
  const filter=dropdown(top,'Žák',[['','Celá třída'],...pupils.map(p=>[p.code,p.name])],activePupil);
  filter.onchange=()=>{activePupil=filter.value;home()};
