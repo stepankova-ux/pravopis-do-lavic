@@ -579,12 +579,7 @@ function classVocabulary(room){
 function teacherSummary(rooms){
  const interval=section(teacherSince===null?'Úvodní souhrn':'Od posledního přihlášení');
  const results=model.results.filter(row=>teacherSince===null||row.date>teacherSince);
- const perPupil=new Map();
- for(const row of model.results){
-  if(!perPupil.has(row.code))perPupil.set(row.code,[]);
-  perPupil.get(row.code).push(row);
- }
- const badges=[...perPupil.values()].flatMap(tyden.schoolBadges).filter(row=>teacherSince===null||row.date>teacherSince);
+ const badges=earnedBadges(model.results).filter(row=>teacherSince===null||row.date>teacherSince);
  const bank=section('Databáze');
  const show=(host,pairs)=>{
   const grid=elem('dl','',host);grid.className='summary-metrics';
@@ -602,8 +597,8 @@ function teacherSummary(rooms){
   activity.get(key).count++;
  }
  const openTask=(room,task)=>{
-  activeRoom=room;activePupil='';activeTab='Přehled';
-  return home().then(()=>{if(task){const target=document.getElementById('task-'+task.id);target?.focus()}});
+  activeRoom=room;activePupil='';openSpelling();
+  if(task)document.getElementById('task-'+task.id)?.focus();
  };
  if(activity.size){
   const detail=elem('details','',interval);elem('summary','Aktivita podle tříd a úkolů',detail);
@@ -613,7 +608,7 @@ function teacherSummary(rooms){
  const published=model.bank?parseBank(model.bank):[];
  show(bank,[['Spojení v databázi',projectedItems(groups,categoryNames(groups)).length],
   ['Zpřístupněná pro volný trénink',projectedItems(published,categoryNames(published)).length]]);
- btn('Otevřít Databázi',()=>{activeTab='Databáze';return home()},bank);
+ btn('Otevřít Databázi',()=>openSpelling('Databáze'),bank);
  const next=section('Nejbližší termíny');
  const upcoming=model.tasks.filter(task=>task.due&&!pastDue(task)&&rooms.includes(task.room||''))
   .sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);
@@ -627,10 +622,18 @@ function teacherSummary(rooms){
   row.append(' Do '+new Date(task.due+'T12:00:00').toLocaleDateString('cs-CZ')+' · odevzdalo '+count+' z '+roster.length);
  }
 }
-function dashboard(){
+function generatorLink(host){
+ const generator=elem('a','Generátor cvičení',host);
+ generator.href='Generator.html';generator.target='_blank';generator.rel='noopener';
+ return generator;
+}
+function schoolRooms(){
  const archivedRooms=new Set(model.archivedRooms||[]);
  const allRooms=[...new Set(['',...(model.classes||[]),...model.pupils.map(p=>p.room||''),...model.tasks.map(task=>task.room||'')])];
- const rooms=allRooms.filter(room=>!archivedRooms.has(room));
+ return {archivedRooms,allRooms,rooms:allRooms.filter(room=>!archivedRooms.has(room))};
+}
+function dashboard(){
+ const {rooms,allRooms,archivedRooms}=schoolRooms();
  if(!rooms.includes(activeRoom)){activeRoom=rooms[0]??'';activePupil=''}
  const members=model.pupils.filter(p=>(p.room||'')===activeRoom).sort((a,b)=>a.name.localeCompare(b.name,'cs'));
  const pupils=members.filter(p=>!p.archived);
@@ -638,15 +641,15 @@ function dashboard(){
  const tasks=model.tasks.filter(t=>(t.room||'')===activeRoom).sort((a,b)=>(b.created||0)-(a.created||0));
  const reports=rooms.length?(model.reports||[]).filter(r=>(r.room||'')===activeRoom&&!r.resolved):[];
  const nav=elem('nav','',view);
- for(const tab of ['Souhrn','Přehled','Správa tříd','Databáze','Hlášení']){
+ btn('Hlavní menu',mainMenu,nav);
+ for(const tab of ['Přehled','Správa tříd','Databáze','Hlášení']){
   const b=btn(tab+(tab==='Hlášení'&&reports.length?' ('+reports.length+')':''),()=>{
    if(tab==='Správa tříd')return showClassSettings(null);
    activeTab=tab;return home();
   },nav);
   b.setAttribute('aria-current',tab===activeTab?'page':'false');
  }
- const generator=elem('a','Generátor cvičení',nav);generator.href='Generator.html';generator.target='_blank';generator.rel='noopener';
- if(activeTab==='Souhrn'){teacherSummary(rooms);return}
+ generatorLink(nav);
  if(activeTab==='Správa tříd'){
   if(classSettingsRoom===null||!rooms.includes(classSettingsRoom))classesOverview(rooms,allRooms,archivedRooms);
   else classAdministration(pupils,rooms,members.filter(p=>p.archived));
@@ -689,6 +692,7 @@ function dashboard(){
   const own=model.results.filter(x=>x.code===activePupil);
   pupilErrors(own);
   const r=section('Výsledky · '+(pupil?.name||''));
+  elem('p','Odznaky celkem · '+earnedBadges(own).length,r);
   if(!own.length)elem('p','Zatím žádné odevzdané cvičení.',r);
   for(const item of own.slice().reverse())detail(r,item.title,item);
   const pending=tasks.filter(t=>!own.some(x=>x.task===t.id));if(pending.length)elem('p','K odevzdání: '+pending.map(t=>t.title).join(', '),r);return;

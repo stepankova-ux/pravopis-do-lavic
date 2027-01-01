@@ -47,6 +47,7 @@ function btn(label,fn,p){const b=elem('button',label,p);b.onclick=async()=>{msg.
 function field(name,p,value='',type='text'){const l=elem('label',name+' ',p),i=elem('input','',l);i.type=type;i.value=value;return i}
 function clear(){clearInterval(exerciseTimer);clearTimeout(advanceTimer);exerciseTimer=advanceTimer=0;view.replaceChildren();msg.textContent=''}
 let studentTab='Přehled';
+let inSpelling=false;
 const rememberedKey=demo?'pravopis-zak-zkusebni':'pravopis-zak-prihlaseni';
 let teacherSince=null;
 function remembered(value){
@@ -57,6 +58,7 @@ function remembered(value){
 }
 function logout(){if(!teacher)remembered(null);login()}
 function login(){
+ inSpelling=false;
  studentTab='Přehled';document.body.classList.remove('student-view');document.body.classList.add('login-view');
  document.body.classList.remove('teacher-view');
  activePupil='';activeTab='Přehled';classSettingsRoom=null;clear();token='';teacher=false;
@@ -70,7 +72,7 @@ function login(){
  },s);
  const t=section('Učitel');const secret=demo?null:field('Přístupový klíč',t,'','password');
  btn(demo?'Otevřít zkušební přehled':'Otevřít přehled',async()=>{
-  teacher=true;token=secret?.value||'';activeTab='Souhrn';await home('teacher-login');
+  teacher=true;token=secret?.value||'';await home('teacher-login');
  },t);
  const saved=personalCode?null:remembered();
  if(saved){
@@ -208,14 +210,59 @@ async function home(action='home'){
  model=next;
  if(teacher&&!model.pupils)throw Error('Zadej učitelský klíč.');
  if(action==='teacher-login')teacherSince=model.previousVisit??null;
- document.body.classList.remove('login-view');clear();btn('Odhlásit se',logout,view);
- if(teacher){
- document.body.classList.add('teacher-view');groups=parseBank(readBank());
- dashboard();return;
+ document.body.classList.remove('login-view');
+ document.body.classList.toggle('teacher-view',teacher);
+ document.body.classList.toggle('student-view',!teacher);
+ groups=teacher?parseBank(readBank()):trainingBank(model.bank,model.trainingTopics);
+ renderSignedIn();
+}
+function earnedBadges(results){
+ const byAccountAndModule=new Map();
+ for(const result of results){
+  const module=result.module||'pravopis';
+  const key=JSON.stringify([result.code||'',module]);
+  if(!byAccountAndModule.has(key))byAccountAndModule.set(key,{module,attempts:[]});
+  byAccountAndModule.get(key).attempts.push(result);
  }
- groups=trainingBank(model.bank,model.trainingTopics);
- document.body.classList.add('student-view');
- studentHome();
+ return [...byAccountAndModule.values()].flatMap(({module,attempts})=>
+  tyden.schoolBadges(attempts).map(award=>({...award,module})));
+}
+function mainMenu(){
+ inSpelling=false;renderSignedIn();
+ view.querySelector('.module-menu h2')?.focus();
+}
+function openSpelling(tab='Přehled'){
+ inSpelling=true;
+ if(teacher)activeTab=tab;else studentTab=tab;
+ renderSignedIn();
+ view.querySelector('nav [aria-current="page"]')?.focus();
+}
+function renderSignedIn(){
+ if(inSpelling&&!teacher){studentHome();return}
+ clear();
+ btn('Odhlásit se',logout,view).className=teacher?'':'student-logout';
+ if(inSpelling){dashboard();return}
+ const awards=earnedBadges(teacher?model.results:(model.history||[]));
+ const menu=section('Hlavní menu');menu.className='module-menu';
+ menu.querySelector('h2').tabIndex=-1;
+ const header=elem('div','',menu);header.className='module-menu-header';
+ const heading=elem('div','',header);
+ heading.append(menu.querySelector('h2'));
+ if(!teacher)elem('p',model.name,heading).className='module-student-name';
+ const total=elem('div','',header);total.className='module-medal-count';
+ badgeIcon(total);
+ const count=elem('dl','',total);
+ elem('dt',teacher?'Odznaky celkem za všechny žáky':'Moje odznaky celkem',count);
+ elem('dd',String(awards.length),count);
+ const modules=elem('div','',menu);modules.className='module-grid';
+ const spelling=elem('article','',modules);spelling.className='module-card';
+ elem('h3','Pravopis',spelling);
+ elem('p',badgeCountLabel(awards.filter(award=>award.module==='pravopis').length),spelling).className='module-badge-count';
+ const actions=elem('div','',spelling);actions.className='module-actions';
+ btn(teacher?'Otevřít učitelský přehled':'Otevřít procvičování',()=>openSpelling(),actions);
+ if(teacher)generatorLink(actions);
+ else btn('Odznaky z pravopisu',()=>openSpelling('Odznaky'),actions).className='student-link';
+ if(teacher)teacherSummary(schoolRooms().rooms);
 }
 function trainingBank(source,topics){
  const bank=source?parseBank(source):[];
@@ -322,6 +369,7 @@ function studentWords(){
 function studentHome(){
  clear();btn('Odhlásit se',logout,view).className='student-logout';
  const tabs=elem('nav','',view);tabs.className='student-tabs';tabs.setAttribute('aria-label','Žákovský přehled');
+ btn('Hlavní menu',mainMenu,tabs);
  for(const tab of ['Přehled','Úkoly','Trénink','Moje chyby','Slova k dohledání','Odznaky']){
   const control=btn(tab,()=>openStudentTab(tab),tabs);
   if(tab===studentTab)control.setAttribute('aria-current','page');
