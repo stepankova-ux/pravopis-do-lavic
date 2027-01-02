@@ -329,8 +329,12 @@ function openStudentTab(tab){
  studentHome();focus();
 }
 const taskTopics=task=>task.kind===hledani.kind?['Hledání chyb v textu']:task.topics||tyden.topicsOf(task.rows);
-const taskCount=task=>task.kind===hledani.kind?hledani.size:task.total||tyden.count(task.rows);
-const taskSizeLabel=task=>task.kind===hledani.kind?'4 chybná slova':taskCount(task)+' doplnění';
+const taskCount=task=>task.kind===hledani.kind?hledani.articlesOf(task).length*hledani.size:task.total||tyden.count(task.rows);
+function taskSizeLabel(task){
+ if(task.kind!==hledani.kind)return taskCount(task)+' doplnění';
+ const size=hledani.articlesOf(task).length;
+ return size===1?'4 chybná slova':size+(size<5?' texty':' textů')+' · '+taskCount(task)+' chyb';
+}
 const pastDue=task=>Boolean(task.due)&&Date.now()>=tyden.deadline(task.due);
 const schoolDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'});
 const pragueDate=(now=Date.now())=>schoolDate.format(now);
@@ -600,13 +604,13 @@ function articleExercise(task){
  clear();
  btn('Zpět k úkolům',()=>openStudentTab('Úkoly'),view).className='exercise-exit';
  const panel=section(task.title);
- hledani.solve(panel,task.text,selected=>api('submit-article',{task:task.id,selected}),result=>{
+ const content=elem('div','',panel);
+ hledani.solveSet(content,hledani.articlesOf(task),selections=>api('submit-article',{task:task.id,selections}),result=>{
   clear();
   const end=section('Výsledek');end.className='student-result';
   studentResult(end,result,tyden.eligible(result));
   btn('Zpět k úkolům',()=>{studentTab='Úkoly';return home()},end).focus();
  });
- panel.querySelector('h2').tabIndex=-1;panel.querySelector('h2').focus();
 }
 function exercise(rows,task,title,weekly){
  rows=rows.slice();

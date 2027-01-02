@@ -52,7 +52,7 @@ function taskTypeChooser(room){
  const choices=elem('div','',panel);choices.className='task-form-types';
  for(const [name,description,open] of [
   ['Doplňování','Vybereš jevy a počet doplnění. Cvičení lze zadat i jako týdenní úkol s odznakem.',()=>composer(room)],
-  ['Hledání chyb v textu','Vložíš článek a označíš čtyři slova, která mají žáci najít.',()=>articleComposer(room)],
+  ['Hledání chyb v textu','Připravíš nový text nebo vybereš několik textů z knihovny.',()=>articleComposer(room)],
  ]){
   const tile=btn('',open,choices);
   elem('strong',name,tile);elem('span',description,tile);
@@ -136,33 +136,81 @@ function composer(room,seed,pool,defaultTitle='Pravopisné cvičení',copied){
 }
 function articleComposer(room,preset){
  const panel=taskPanel(room,'Hledání chyb v textu',preset?null:()=>taskTypeChooser(room));
- const basics=taskGroup(panel,'Termín');
+ const basics=taskGroup(panel,'Nastavení úkolu');
  const fields=elem('div','',basics);fields.className='task-form-fields';
+ const title=field('Název úkolu',fields,preset?.title||'Najdi chyby v textu');title.maxLength=150;
  const due=field('Odevzdat do',fields,'','date');
- const content=taskGroup(panel,'Článek a opravy');
+ const badge=field('Udělit odznak za výsledek bez chyby',basics,'','checkbox');
+ badge.checked=preset?tyden.badgesEnabled(preset):false;
+ const content=taskGroup(panel,'Texty k procvičení');
+ const prior=preset?hledani.articlesOf(preset):[];
+ const library=(model.articleLibrary||[]).slice().sort((a,b)=>a.title.localeCompare(b.title,'cs'));
+ const choices=[...prior.map((article,index)=>({key:'copy-'+index,article})),...library.map(article=>({key:article.id,article}))];
+ const picked=new Set(prior.map((_,index)=>'copy-'+index));
+ const method=dropdown(content,'Použít',[['library','Texty z knihovny'],['new','Napsat nový text']],choices.length?'library':'new');
+ const picking=elem('div','',content);
+ const filter=hledani.difficultySelect(picking,'Filtrovat podle obtížnosti');
+ filter.options[0].textContent='Všechny obtížnosti';
+ const available=elem('div','',picking),selection=elem('p','',picking);
+ function picker(){
+  available.replaceChildren();
+  const shown=choices.filter(({article})=>!filter.value||article.difficulty===filter.value);
+  if(!shown.length)elem('p','V tomto výběru zatím nejsou žádné texty.',available);
+  for(const {key,article} of shown){
+   const difficulty=hledani.levels.find(([value])=>value===(article.difficulty||''))[1];
+   const box=field(article.title+' · '+difficulty,elem('div','',available),'','checkbox');
+   box.checked=picked.has(key);
+   box.onchange=()=>{if(box.checked)picked.add(key);else picked.delete(key);update()};
+  }
+ }
+ function update(){
+  selection.textContent=picked.size?'Vybrané texty v pořadí zadání · '+[...picked].map(key=>choices.find(choice=>choice.key===key).article.title).join(', '):'Vyber alespoň jeden text.';
+ }
+ filter.onchange=picker;picker();update();
  const editor=elem('div','',content);editor.className='hunt-editor';
- const draft=hledani.editor(editor,preset);
- const preview=elem('div','',panel);
- const actions=taskActions(panel);
+ const draft=hledani.editor(editor);
+ const draftId=uid();
+ btn('Uložit nový text do knihovny',async()=>{
+  const article={...draft.get(),id:draftId};
+  await saveLibraryArticle(article);
+  const existing=choices.find(choice=>choice.key===draftId);
+  if(existing)existing.article=article;
+  else choices.push({key:draftId,article});
+  picker();update();
+  msg.textContent='Text uložený do knihovny.';
+ },editor);
+ const printing=elem('details','',editor);elem('summary','Tisk zadání a klíče',printing);
+ hledani.printControls(printing,draft.get);
+ method.onchange=()=>{editor.hidden=method.value!=='new';picking.hidden=method.value!=='library'};
+ method.onchange();
+ const preview=elem('div','',panel),actions=taskActions(panel);
+ function read(){
+  const articles=method.value==='new'?[draft.get()]:[...picked].map(key=>choices.find(choice=>choice.key===key).article);
+  if(!articles.length||articles.length>hledani.maxArticles)throw Error('Vyber jeden až '+hledani.maxArticles+' textů.');
+  return articles;
+ }
  btn('Náhled pro žáka',()=>{
-  const article=draft.get();
-  preview.replaceChildren();
-  const heading=elem('h3','Zkušební náhled',preview);heading.tabIndex=-1;heading.focus();
-  const sample=elem('div','',preview);
-  hledani.solve(sample,article.text,async selected=>({...article,selected}),result=>{
-   sample.replaceChildren();hledani.result(sample,result);
-  });
+  const articles=read();
+  hledani.solveSet(preview,articles,async selections=>{
+   const graded=articles.map((article,index)=>({...article,selected:selections[index],...hledani.grade(article.text,article.faults,selections[index])}));
+   return {articles:graded,score:graded.reduce((sum,entry)=>sum+entry.score,0),total:graded.length*hledani.size};
+  },result=>{preview.replaceChildren();hledani.result(preview,result)});
  },actions).className='task-secondary-action';
  const id=uid();
  btn('Zadat třídě',async()=>{
-  const article=draft.get();
-  const data=await api('assign-article',{id,room,due:due.value,...article});
+  const articles=read();
+  const data=await api('assign-article',{id,room,title:title.value,due:due.value,badgesEnabled:badge.checked,articles});
   if(!data.tasks?.some(task=>task.id===id&&task.kind===hledani.kind))
    throw Error('Nejdřív aktualizuj Cloudflare Worker pro hledání chyb.');
   activeTab='Přehled';activeRoom=room;activePupil='';await home();
  },actions).className='task-submit-action';
- const printing=elem('details','',content);elem('summary','Tisk zadání a klíče',printing);
- hledani.printControls(printing,draft.get);
+}
+async function saveLibraryArticle(article){
+ const currentToken=token;
+ const data=await api('save-article',{id:article.id,article});
+ if(!data.articleLibrary?.some(entry=>entry.id===article.id))
+  throw Error('Knihovna textů vyžaduje novou verzi Cloudflare Workeru.');
+ if(teacher&&token===currentToken)model.articleLibrary=data.articleLibrary;
 }
 function pupilCodeImport(roster,room){
  const panel=elem('details','',roster);elem('summary','Načíst kódy z offline generátoru',panel);
@@ -663,6 +711,19 @@ function articleClassResults(host,task,results){
  if(!results.length)return;
  const panel=elem('details','',host);panel.className='weekly-summary';
  elem('summary','Chyby podle slov',panel);
+ const articles=hledani.articlesOf(task);
+ for(const [index,entry] of articles.entries()){
+  const outcomes=results.map(result=>hledani.articlesOf(result)[index]).filter(Boolean);
+  if(!outcomes.length)continue;
+  const textPanel=articles.length>1?elem('details','',panel):panel;
+  if(articles.length>1){
+   const score=outcomes.reduce((sum,outcome)=>sum+outcome.score,0);
+   elem('summary',entry.title+' · '+score+' z '+outcomes.length*hledani.size,textPanel);
+  }
+  articleWordResults(textPanel,entry,outcomes);
+ }
+}
+function articleWordResults(panel,task,results){
  const words=hledani.tokens(task.text),targets=new Map(task.faults.map(item=>[item.index,0])),mistaken=new Map();
  const context=index=>{
   const word=words[index].word;
@@ -822,12 +883,14 @@ function dashboard(){
   roomSelect.onchange=()=>{activeRoom=roomSelect.value;activePupil='';home()};
  }
  if(activeTab==='Databáze'){
-  const bank=section('Databáze úloh'),vis=section('Společná nabídka pro volný trénink'),panel=elem('div','',vis);
+  const bank=section('Databáze úloh'),texts=section('Knihovna textů pro hledání chyb');
+  const vis=section('Společná nabídka pro volný trénink'),panel=elem('div','',vis);
   let selection=visibilityPanel(panel,model.bank);
   importUI(bank,change=>{
    groups=parseBank(readBank());
    selection=visibilityPanel(panel,model.bank,change==='preferences'?selection:undefined);
   },publishCategoryLabel);
+  hledani.libraryUI(texts,()=>model.articleLibrary||[],saveLibraryArticle);
   if(editorSearch){const editor=bank.querySelector('details');editor.open=true;const search=editor.querySelector('[type=search]');search.value=editorSearch;search.oninput();editorSearch='';const hit=editor.querySelector('.hits button');if(hit)hit.click()}
   return;
  }

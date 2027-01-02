@@ -18,6 +18,12 @@
 }
 .hunt-text button.hunt-word:hover{background:#e2eee5}
 .hunt-text button.hunt-word[aria-pressed=true]{border-color:#447a57;background:#cbe6d1;color:#15462a;font-weight:700}
+.hunt-text .hunt-protected,.hunt-text button.hunt-word.hunt-protected[aria-pressed=true]{
+ color:#174e83;text-decoration:underline;text-underline-offset:.18em;font-weight:650;
+}
+.hunt-text button.hunt-word.hunt-protected[aria-pressed=true]{background:#e2edf9;border-color:#a1bbd8}
+.hunt-library-list{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.hunt-library-list button{margin:0;text-align:left;overflow-wrap:anywhere}
 .hunt-text mark{padding:1px 3px;border-radius:4px}
 .hunt-found{background:#c9e8d1;color:#143e26}
 .hunt-missed{background:#ffedbb;color:#573500}

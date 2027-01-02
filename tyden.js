@@ -368,16 +368,28 @@ globalThis.tyden = (() => {
    const pupil=store.read('p:'+b.code);requireInput(pupil,'Neznámý žák.');
    store.write('p','p:'+b.code,{...pupil,name:displayedPupilName(b)});
   }
+  if(b.action==='save-article'){
+   requireInput(typeof b.id==='string'&&b.id.length>0&&b.id.length<=100,'Text nemá platný identifikátor.');
+   let article;
+   try{article=hledani.validateArticle(b.article)}catch(error){requireInput(false,error.message)}
+   store.write('article','article:'+b.id,{...article,id:b.id,updated:now});
+  }
   if(b.action==='assign-article'){
    requireInput(typeof b.id==='string'&&b.id.length>0&&b.id.length<=100,'Úkol nemá platný identifikátor.');
    requireInput(knownRooms(store).has(room),'Vyber dostupnou třídu.');
    const existing=store.read('a:'+b.id);
    if(existing)requireInput(existing.kind===hledani.kind&&(existing.room||'')===room,'Úkol už existuje.');
    else{
-    let article;
-    try{article=hledani.validate(b.title,b.text,b.faults)}catch(error){requireInput(false,error.message)}
+    const title=typeof b.title==='string'?b.title.trim():'';
+    requireInput(title&&title.length<=150,'Zadej název do 150 znaků.');
+    const submitted=hledani.articlesOf(b);
+    requireInput(submitted.length>0&&submitted.length<=hledani.maxArticles,'Vyber jeden až '+hledani.maxArticles+' textů.');
+    let articles;
+    try{articles=submitted.map(hledani.validateArticle)}catch(error){requireInput(false,error.message)}
     requireInput(!b.due||deadline(b.due),'Zadej platný termín.');
-    store.write('a','a:'+b.id,{...article,id:b.id,room,kind:hledani.kind,due:b.due||'',created:now});
+    requireInput(!b.badgesEnabled||deadline(b.due),'Úkol s odznakem potřebuje termín odevzdání.');
+    store.write('a','a:'+b.id,{title,articles,id:b.id,room,kind:hledani.kind,due:b.due||'',
+     badgesEnabled:b.badgesEnabled===true,created:now});
    }
   }
   if(b.action==='assign'&&!store.read('a:'+b.id)){
@@ -475,7 +487,8 @@ globalThis.tyden = (() => {
    reports:store.list('h').filter(official),words:store.list('word').filter(official),bank:store.read('bank')||'',
    pupils:accounts.filter(official),testPupils,tasks:store.list('a'),results:history.filter(official),
    testResults:history.filter(row=>!official(row)),thresholds:store.list('threshold'),grades:store.list('grade').filter(official),
-   trainingSettings:store.list('training'),categoryLabels:store.read('category-labels')??null,codeImport,previousVisit};
+   trainingSettings:store.list('training'),categoryLabels:store.read('category-labels')??null,
+   articleLibrary:store.list('article'),codeImport,previousVisit};
  }
  function studentAction(store,b,student,now){
   const code=student.code,room=student.room||'';
@@ -485,12 +498,19 @@ globalThis.tyden = (() => {
    const id='r:'+code+':task:'+task.id;
    const saved=store.read(id);
    if(saved)return saved;
-   requireInput(hledani.validSelection(task.text,b.selected),'Označ přesně čtyři různá slova z článku.');
-   const selected=b.selected.slice().sort((a,b)=>a-b);
-   const {score}=hledani.grade(task.text,task.faults,selected);
-   const result={code,room,task:task.id,title:task.title,date:now,kind:task.kind,text:task.text,
-    onTime:onTime(task,now),badgesEnabled:badgesEnabled(task),
-    faults:task.faults,selected,score,total:hledani.size,rows:[],answers:[]};
+   const articles=hledani.articlesOf(task);
+   const selections=b.selections??[b.selected];
+   requireInput(Array.isArray(selections)&&selections.length===articles.length&&articles.every((entry,index)=>
+    hledani.validSelection(entry.text,selections[index],entry.protectedWords)),'V každém textu označ přesně čtyři slova. Podtržená slova jsou správně.');
+   const graded=articles.map(({title,text,faults,protectedWords},index)=>{
+    const selected=selections[index].slice().sort((a,b)=>a-b);
+    const {score}=hledani.grade(text,faults,selected);
+    return {title,text,faults,protectedWords,selected,score,total:hledani.size};
+   });
+   const result={code,room,task:task.id,title:task.title,date:now,kind:task.kind,
+    onTime:onTime(task,now),badgesEnabled:badgesEnabled(task),articles:graded,
+    score:graded.reduce((sum,entry)=>sum+entry.score,0),total:graded.length*hledani.size,rows:[],answers:[]};
+   if(graded.length===1){const {text,faults,selected}=graded[0];Object.assign(result,{text,faults,selected})}
    store.write('r',id,result);return result;
   }
   if(b.action==='word-understood'){
@@ -599,8 +619,9 @@ globalThis.tyden = (() => {
   const grade=gradeState(history,entries,threshold,room);
   const tasks=store.list('a').filter(task=>!task.cancelled&&(task.room||'')===room).map(task=>{
    if(task.kind==='find-errors'){
-    const {id,title,room,due,created,kind,text}=task;
-    return {id,title,room,due,created,kind,text,total:hledani.size};
+    const {id,title,room,due,created,kind}=task;
+    const articles=hledani.articlesOf(task).map(({title,text,protectedWords})=>({title,text,protectedWords}));
+    return {id,title,room,due,created,kind,articles,text:articles[0].text,total:articles.length*hledani.size};
    }
    if(!task.weekly)return task;
    const state=store.read(weeklyStateKey(code,task.id));
