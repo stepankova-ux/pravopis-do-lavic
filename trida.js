@@ -70,7 +70,7 @@ function login(){
  schoolBankSource=schoolCategoryOrder=null;
  studentTab='Přehled';document.body.classList.remove('student-view');document.body.classList.add('login-view');
  document.body.classList.remove('teacher-view');
- activePupil='';activeTab='Přehled';classSettingsRoom=null;clear();token='';teacher=false;
+ activePupil='';activeTab='Přehled';classSettingsRoom=overviewRoom=null;clear();token='';teacher=false;
  const fromLink=new URLSearchParams(location.hash.slice(1)).get('kod');
  const personalCode=/^[0-9a-f]{16}$/i.test(fromLink||'')?fromLink:'';
  if(personalCode)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
