@@ -215,16 +215,35 @@ function visibilityPanel(host,source,pending){
 
 async function home(action='home'){
  const currentToken=token,currentRole=teacher;
- const next=await api(action);
+ let next=await api(action),labelError='';
+ if(currentToken!==token||currentRole!==teacher)return;
+ if(teacher&&next.categoryLabels===null){
+  const initialize=[...readLocalCategoryLabels()];
+  if(initialize.length){
+   try{next=await api('category-labels',{initialize})}
+   catch(error){labelError='Přejmenované jevy se nepodařilo zveřejnit. '+error.message}
+  }
+ }
  if(currentToken!==token||currentRole!==teacher)return;
  model=next;
  if(teacher&&!model.pupils)throw Error('Zadej učitelský klíč.');
+ schoolCategoryLabels=Array.isArray(model.categoryLabels)?new Map(model.categoryLabels):teacher?null:new Map();
  if(action==='teacher-login')teacherSince=model.previousVisit??null;
  document.body.classList.remove('login-view');
  document.body.classList.toggle('teacher-view',teacher);
  document.body.classList.toggle('student-view',!teacher);
  groups=teacher?parseBank(readBank()):trainingBank(model.bank,model.trainingTopics);
  renderSignedIn();
+ if(labelError)msg.textContent=labelError;
+}
+async function publishCategoryLabel(key,label){
+ const currentToken=token;
+ const next=await api('category-labels',{key,label});
+ if(!teacher||token!==currentToken)return;
+ if(!Array.isArray(next.categoryLabels))
+  throw Error('Sdílení názvů jevů vyžaduje novou verzi Cloudflare Workeru.');
+ schoolCategoryLabels=new Map(next.categoryLabels);
+ model.categoryLabels=next.categoryLabels;
 }
 function earnedBadges(results){
  const byAccountAndModule=new Map();
@@ -259,7 +278,22 @@ function renderSignedIn(){
  const heading=elem('div','',header);
  heading.append(menu.querySelector('h2'));
  if(!teacher)elem('p',model.name,heading).className='module-student-name';
- const total=elem('div','',header);total.className='module-medal-count';
+ const summaries=elem('div','',header);summaries.className='module-summaries';
+ const today=teacher?'':pragueDate();
+ const pending=teacher?[]:studentTaskGroups().pending;
+ if(!teacher){
+  const overview=elem('div','',summaries);overview.className='module-task-summary';
+  elem('p',pending.length?'Celkem '+pendingTaskLabel(pending.length):'Máš hotovo',overview).className='module-task-total';
+  const dueToday=pending.filter(({task})=>task.due===today).length;
+  const next=pending[0]?.task.due;
+  if(dueToday)elem('p',dueToday+' končí dnes',overview).className='due-today';
+  else if(next){
+   const tomorrow=pragueDate(Date.parse(today+'T12:00:00Z')+86400000);
+   const date=next===tomorrow?'zítra':new Date(next+'T12:00:00').toLocaleDateString('cs-CZ');
+   elem('p','Nejbližší termín '+date,overview);
+  }
+ }
+ const total=elem('div','',summaries);total.className='module-medal-count';
  badgeIcon(total);
  const count=elem('dl','',total);
  elem('dt',teacher?'Odznaky celkem za všechny žáky':'Moje odznaky celkem',count);
@@ -268,6 +302,7 @@ function renderSignedIn(){
  const spelling=elem('article','',modules);spelling.className='module-card';
  elem('h3','Pravopis',spelling);
  elem('p',badgeCountLabel(awards.filter(award=>award.module==='pravopis').length),spelling).className='module-badge-count';
+ if(!teacher)moduleTaskStatus(spelling,pending.filter(({task})=>(task.module||'pravopis')==='pravopis'),today);
  const actions=elem('div','',spelling);actions.className='module-actions';
  btn(teacher?'Otevřít učitelský přehled':'Otevřít procvičování',()=>openSpelling(),actions);
  if(teacher)generatorLink(actions);
@@ -297,10 +332,33 @@ const taskTopics=task=>task.kind===hledani.kind?['Hledání chyb v textu']:task.
 const taskCount=task=>task.kind===hledani.kind?hledani.size:task.total||tyden.count(task.rows);
 const taskSizeLabel=task=>task.kind===hledani.kind?'4 chybná slova':taskCount(task)+' doplnění';
 const pastDue=task=>Boolean(task.due)&&Date.now()>=tyden.deadline(task.due);
+const schoolDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'});
+const pragueDate=(now=Date.now())=>schoolDate.format(now);
+function pendingTaskLabel(count){
+ const word=count===1?'úkol':count>=2&&count<=4?'úkoly':'úkolů';
+ return count+' '+word+' k odevzdání';
+}
+function moduleTaskStatus(host,pending,today){
+ const status=elem('div','',host);status.className='module-task-status';
+ if(!pending.length){
+  elem('p','Žádné úkoly k odevzdání',status);
+  return;
+ }
+ btn(pendingTaskLabel(pending.length),()=>openSpelling('Úkoly'),status).className='module-task-link';
+ const dueToday=pending.filter(({task})=>task.due===today).length;
+ if(dueToday)elem('span',dueToday+' končí dnes',status).className='due-today';
+ const resume=pending.find(({task})=>task.weekly&&task.active)?.task;
+ if(resume){
+  const control=btn('Pokračovat',()=>openWeekly(resume),status);
+  control.className='student-link';
+  control.setAttribute('aria-label','Pokračovat v úkolu '+resume.title);
+ }
+}
 async function openWeekly(task,host){
  const session=view.firstElementChild;
  const response=await api('start',{task:task.id});
  if(!session?.isConnected)return;
+ inSpelling=true;
  task.active=true;
  if(host)host.remove();
  exercise(response.attempt.rows,task.id,task.title,response.attempt);
@@ -311,7 +369,7 @@ function studentTaskState(task,history){
  if(task.active)return ['active','Rozpracováno'];
  return ['todo','Čeká na odevzdání'];
 }
-function studentTask(host,task,history){
+function studentTask(host,task,history,today=pragueDate()){
  const [state,label]=studentTaskState(task,history);
  const dueDate=value=>new Date(value+'T12:00:00').toLocaleDateString('cs-CZ');
  const card=elem('article','',host);card.className='student-task task-'+state;
@@ -326,7 +384,10 @@ function studentTask(host,task,history){
  const names=taskTopics(task);
  if(names.length)elem('p',names.map(categoryLabel).join(' · '),info);
  elem('small',[task.created?'Zadáno '+new Date(task.created).toLocaleDateString('cs-CZ'):'',taskSizeLabel(task),task.limit?task.limit/60+' min na pokus':''].filter(Boolean).join(' · '),info);
- const action=elem('div','',card);action.className='student-action';elem('strong',task.due?'Do '+dueDate(task.due):'Bez termínu',action);
+ const action=elem('div','',card);action.className='student-action';
+ const dueToday=(state==='todo'||state==='active')&&task.due===today;
+ const deadline=elem('strong',dueToday?'Termín dnes':task.due?'Do '+dueDate(task.due):'Bez termínu',action);
+ if(dueToday)deadline.className='due-today';
  const best=history.slice().sort((a,b)=>(b.total?b.score/b.total:0)-(a.total?a.score/a.total:0))[0];
  if(best)elem('p',(task.weekly?'Nejlepší pokus':'Výsledek')+' · '+best.score+' / '+best.total,info).className='task-best';
  if(task.weekly){
@@ -377,6 +438,19 @@ function studentWords(){
   if(!done)btn('Už rozumím',async()=>{await api('word-understood',{entry:first.key});await home()},entry);
  }
 }
+function studentTaskGroups(module){
+ const historyByTask=new Map(model.tasks.map(task=>[task.id,[]]));
+ for(const result of model.history||[])historyByTask.get(result.task)?.push(result);
+ const buckets={pending:[],done:[],late:[]};
+ for(const task of model.tasks){
+  if(module&&(task.module||'pravopis')!==module)continue;
+  const attempts=historyByTask.get(task.id),[state]=studentTaskState(task,attempts);
+  buckets[state==='active'||state==='todo'?'pending':state].push({task,attempts});
+ }
+ buckets.pending.sort((a,b)=>(a.task.due||'9999').localeCompare(b.task.due||'9999')||(b.task.created||0)-(a.task.created||0));
+ for(const entries of [buckets.done,buckets.late])entries.sort((a,b)=>(b.task.created||0)-(a.task.created||0));
+ return buckets;
+}
 function studentHome(){
  clear();btn('Odhlásit se',logout,view).className='student-logout';
  const tabs=elem('nav','',view);tabs.className='student-tabs';tabs.setAttribute('aria-label','Žákovský přehled');
@@ -385,16 +459,8 @@ function studentHome(){
   const control=btn(tab,()=>openStudentTab(tab),tabs);
   if(tab===studentTab)control.setAttribute('aria-current','page');
  }
- const history=model.history||[],progress=studentProgress(history);
- const historyByTask=new Map(model.tasks.map(task=>[task.id,[]]));
- for(const result of history)historyByTask.get(result.task)?.push(result);
- const buckets={pending:[],done:[],late:[]};
- for(const task of model.tasks){
-  const attempts=historyByTask.get(task.id),[state]=studentTaskState(task,attempts);
-  buckets[state==='active'||state==='todo'?'pending':state].push({task,attempts});
- }
- buckets.pending.sort((a,b)=>(a.task.due||'9999').localeCompare(b.task.due||'9999')||(b.task.created||0)-(a.task.created||0));
- for(const entries of [buckets.done,buckets.late])entries.sort((a,b)=>(b.task.created||0)-(a.task.created||0));
+ const progress=studentProgress(model.history||[]);
+ const buckets=studentTaskGroups('pravopis'),today=pragueDate();
  const pending=buckets.pending;
  if(studentTab==='Přehled'){studentOverview(progress,pending);return}
  if(studentTab==='Odznaky'){badgeCollection(progress);return}
@@ -411,7 +477,7 @@ function studentHome(){
  }
  const active=section('K odevzdání');
  if(!pending.length)elem('p','Právě nemáš žádný úkol k odevzdání.',active).className='student-empty';
- for(const {task,attempts} of pending)studentTask(active,task,attempts);
+ for(const {task,attempts} of pending)studentTask(active,task,attempts,today);
  for(const [label,entries] of [['Hotové úkoly',buckets.done],['Po termínu',buckets.late]]){
   if(!entries.length)continue;
   const sectionForState=section(label);

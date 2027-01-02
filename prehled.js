@@ -827,7 +827,7 @@ function dashboard(){
   importUI(bank,change=>{
    groups=parseBank(readBank());
    selection=visibilityPanel(panel,model.bank,change==='preferences'?selection:undefined);
-  });
+  },publishCategoryLabel);
   if(editorSearch){const editor=bank.querySelector('details');editor.open=true;const search=editor.querySelector('[type=search]');search.value=editorSearch;search.oninput();editorSearch='';const hit=editor.querySelector('.hits button');if(hit)hit.click()}
   return;
  }

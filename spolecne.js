@@ -85,10 +85,12 @@ function categoryNames(bank){
 function defaultCategoryLabel(name){
  return name.replace(/^Vyjmenovaná a příbuzná slova po ([BLMPSVZ])$/,'I/í a y/ý po $1');
 }
-function readCategoryLabels(){
+let schoolCategoryLabels=null;
+function readLocalCategoryLabels(){
  try{return new Map(JSON.parse(localStorage.getItem(categoryLabelsKey)||'[]'))}
  catch{return new Map()}
 }
+function readCategoryLabels(){return schoolCategoryLabels??readLocalCategoryLabels()}
 function categoryLabel(name){
  const key=categoryKey(name);
  return readCategoryLabels().get(key)||defaultCategoryLabel(key);
@@ -265,15 +267,17 @@ function editorUI(host,afterSave){
  render();
 }
 
-function categoryOrderUI(host,afterSave){
+function categoryOrderUI(host,afterSave,publishLabel){
  const details=document.createElement('details');host.append(details);
  details.innerHTML='<summary>Pořadí a názvy pravopisných jevů</summary><p>Vyber jev a uprav jeho pořadí nebo zobrazovaný název. Nastavení se uloží v tomto prohlížeči.</p><select size="7" aria-label="Pořadí jevů" style="display:block;max-width:100%;margin-bottom:8px"></select><p><button type="button" class="up">Posunout výš</button> <button type="button" class="down">Posunout níž</button> <button type="button" class="reset">Obnovit výchozí pořadí</button></p><p><label>Zobrazovaný název <input type="text" maxlength="80"></label> <button type="button" class="rename">Uložit název</button> <button type="button" class="restore-name">Obnovit výchozí název</button></p><p role="status"></p>';
  const select=details.querySelector('select'),nameInput=details.querySelector('input'),status=details.querySelector('[role=status]');
+ if(publishLabel)details.querySelector('p').textContent='Pořadí se ukládá v tomto prohlížeči. Zobrazované názvy jsou společné pro učitele i žáky.';
  const [up,down,reset,rename,restoreName]=details.querySelectorAll('button');
+ let saving=false;
  function updateSelection(){
   const index=select.selectedIndex;
   up.disabled=index<=0;down.disabled=index<0||index>=select.options.length-1;
-  nameInput.disabled=rename.disabled=restoreName.disabled=index<0;
+  nameInput.disabled=rename.disabled=restoreName.disabled=index<0||saving;
   nameInput.value=index<0?'':categoryLabel(select.value);
  }
  function refresh(){
@@ -296,13 +300,25 @@ function categoryOrderUI(host,afterSave){
   localStorage.removeItem(categoryOrderKey);
   refresh();afterSave();status.textContent='Výchozí pořadí obnoveno.';
  };
- function saveLabel(label){
-  if(select.selectedIndex<0)return;
-  const name=select.value,labels=readCategoryLabels();
-  if(label===defaultCategoryLabel(name))labels.delete(name);
-  else labels.set(name,label);
-  localStorage.setItem(categoryLabelsKey,JSON.stringify([...labels]));
-  refresh();afterSave();status.textContent='Název uložen.';
+ async function saveLabel(label){
+  if(select.selectedIndex<0||saving)return;
+  const name=select.value,value=label===defaultCategoryLabel(name)?null:label;
+  saving=true;nameInput.disabled=rename.disabled=restoreName.disabled=true;
+  try{
+   if(publishLabel)await publishLabel(name,value);
+   else{
+    const labels=readLocalCategoryLabels();
+    if(value===null)labels.delete(name);
+    else labels.set(name,value);
+    localStorage.setItem(categoryLabelsKey,JSON.stringify([...labels]));
+   }
+   status.textContent=publishLabel?'Název uložen i pro žáky.':'Název uložen.';
+   refresh();afterSave();
+  }catch(error){status.textContent=error.message}
+  finally{
+   saving=false;
+   nameInput.disabled=rename.disabled=restoreName.disabled=select.selectedIndex<0;
+  }
  }
  rename.onclick=()=>{
   const label=nameInput.value.trim();
@@ -315,7 +331,7 @@ function categoryOrderUI(host,afterSave){
  refresh();return refresh;
 }
 
-function importUI(host,afterSave){
+function importUI(host,afterSave,publishLabel){
  const editorHost=document.createElement('div');host.append(editorHost);
  function refreshEditor(){
   const wasOpen=editorHost.querySelector('details')?.open;
@@ -324,7 +340,7 @@ function importUI(host,afterSave){
   editorHost.querySelector('details').open=Boolean(wasOpen);
  }
  refreshEditor();
- const refreshOrder=categoryOrderUI(host,()=>{refreshEditor();afterSave('preferences')});
+ const refreshOrder=categoryOrderUI(host,()=>{refreshEditor();afterSave('preferences')},publishLabel);
  const details=document.createElement('details');host.append(details);
  details.innerHTML='<summary>Import a export úloh</summary><p>Vlož spojení oddělená čárkou nebo řádky. Každé ___ nahraď řešením ve složených závorkách, například ml{í}t. Soubor TXT může obsahovat více kategorií označených @.</p><label>Kategorie <input class="category" value="Vlastní spojení"></label><p><input type="file" accept=".txt"></p><textarea rows="5" aria-label="Text importu"></textarea><p><button class="bundled">Načíst schválené sady</button> <button class="prepare">Připravit náhled</button> <button class="save" disabled>Přidat do databáze</button> <button class="export">Export databáze TXT</button></p><div class="import-status" role="status"></div><details class="import-preview" hidden><summary>Zobrazit spojení k přidání</summary><pre style="white-space:pre-wrap;max-height:24rem;overflow:auto"></pre></details>';
  const get=s=>details.querySelector(s), area=get('textarea'),preview=get('pre'),save=get('.save');let pending='';

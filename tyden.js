@@ -278,6 +278,24 @@ globalThis.tyden = (() => {
   if(['class','move','pupil','pupils','test-pupil','import-pupil-codes','assign','assign-article','threshold'].includes(b.action))
    requireInput(!isArchivedRoom(store,room),'Tato třída je v archivu. Nejdřív ji obnov.');
   if(b.action==='bank')store.write('bank','bank',String(b.source));
+  if(b.action==='category-labels'){
+   const saved=store.read('category-labels');
+   const validKey=key=>typeof key==='string'&&key.trim()===key&&key.length>0&&key.length<=300;
+   const validLabel=label=>typeof label==='string'&&label.trim()===label&&label.length>0&&label.length<=80&&!/[\r\n]/.test(label);
+   if(b.initialize!==undefined){
+    if(saved===undefined){
+     requireInput(Array.isArray(b.initialize)&&b.initialize.length<=1000&&b.initialize.every(pair=>
+      Array.isArray(pair)&&pair.length===2&&validKey(pair[0])&&validLabel(pair[1])),'Názvy jevů se nepodařilo načíst.');
+     store.write('preference','category-labels',[...new Map(b.initialize)]);
+    }
+   }else{
+    requireInput(validKey(b.key)&&(b.label===null||validLabel(b.label)),'Zadej platný název jevu do 80 znaků.');
+    const labels=new Map(saved||[]);
+    if(b.label===null)labels.delete(b.key);
+    else labels.set(b.key,b.label);
+    store.write('preference','category-labels',[...labels]);
+   }
+  }
   if(b.action==='training-topics'){
    const rooms=knownRooms(store);
    requireInput(Array.isArray(b.rooms)&&b.rooms.length&&b.rooms.every(name=>rooms.has(name)&&!isArchivedRoom(store,name)),'Vyber alespoň jednu dostupnou třídu.');
@@ -457,7 +475,7 @@ globalThis.tyden = (() => {
    reports:store.list('h').filter(official),words:store.list('word').filter(official),bank:store.read('bank')||'',
    pupils:accounts.filter(official),testPupils,tasks:store.list('a'),results:history.filter(official),
    testResults:history.filter(row=>!official(row)),thresholds:store.list('threshold'),grades:store.list('grade').filter(official),
-   trainingSettings:store.list('training'),codeImport,previousVisit};
+   trainingSettings:store.list('training'),categoryLabels:store.read('category-labels')??null,codeImport,previousVisit};
  }
  function studentAction(store,b,student,now){
   const code=student.code,room=student.room||'';
@@ -590,7 +608,8 @@ globalThis.tyden = (() => {
     total:count(task.rows),topics:topicsOf(task.rows),active:Boolean(state?.active)};
   });
   const words=store.list('word').filter(entry=>entry.code===code&&(!entry.waiting||store.read(weeklyResultKey(code,entry.waiting))));
-  return {now,bank:store.read('bank')||'',trainingTopics:store.read('training:'+room)?.topics??null,name:student.name,tasks,history,words,done:[...new Set(history.filter(row=>row.task).map(row=>row.task))],
+  return {now,bank:store.read('bank')||'',trainingTopics:store.read('training:'+room)?.topics??null,
+   categoryLabels:store.read('category-labels')??null,name:student.name,tasks,history,words,done:[...new Set(history.filter(row=>row.task).map(row=>row.task))],
    bonus:{threshold,count:threshold?grade.pending.length%threshold:0,waiting:grade.available,recorded:entries.filter(entry=>entry.room===room).length}};
  }
  function route(store,b,{admin=false,key,now=Date.now()}){
