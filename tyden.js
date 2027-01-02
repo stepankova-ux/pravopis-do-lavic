@@ -260,6 +260,44 @@ globalThis.tyden = (() => {
   return new Set(['',...store.list('c'),...store.list('p').map(p=>p.room||''),...store.list('a').map(task=>task.room||'')]);
  }
  function isArchivedRoom(store,room){return Boolean(store.read('room-status:'+room)?.archived)}
+ function updateTeacherBank(store,b){
+  const {parseBank,serializeBank,newBankItems,replaceBankItem}=globalThis.pravopisBank;
+  const stored=store.read('teacher-bank');
+  const validateOrder=order=>Array.isArray(order)&&order.length<=3000&&order.every(name=>
+   typeof name==='string'&&name.trim()&&name.length<=300);
+  if(b.action==='teacher-bank-init'&&stored!==undefined)return;
+  try{
+   if(b.action==='teacher-bank-init'||b.action==='teacher-bank-add')
+    requireInput(typeof b.source==='string'&&b.source.length<=500000,'Databáze je příliš velká nebo má neplatný formát.');
+   if(b.action==='teacher-bank-init'){
+    requireInput(validateOrder(b.order),'Pořadí jevů se nepodařilo načíst.');
+    const source=serializeBank(parseBank(b.source));
+    store.write('preference','teacher-bank',source);
+    store.write('preference','teacher-category-order',[...new Set(b.order)]);
+    return;
+   }
+   requireInput(stored!==undefined,'Nejdřív otevři databázi z domácího prohlížeče.');
+   if(b.action==='teacher-category-order'){
+    const order=store.read('teacher-category-order')||[];
+    requireInput(validateOrder(b.order),'Pořadí jevů má neplatný formát.');
+    requireInput(JSON.stringify(order)===JSON.stringify(b.previous),'Pořadí se mezitím změnilo. Obnov stránku a zkus změnu znovu.');
+    store.write('preference','teacher-category-order',[...new Set(b.order)]);
+    return;
+   }
+   const groups=parseBank(stored);
+   let source;
+   if(b.action==='teacher-bank-add'){
+    const additions=newBankItems(groups,parseBank(b.source));
+    if(!additions.length)return;
+    source=serializeBank(parseBank(stored+'\n'+serializeBank(additions)));
+   }else{
+    requireInput([b.category,b.original,b.replacement].every(value=>typeof value==='string'&&value.length<=5000),'Zadej platné znění spojení.');
+    source=serializeBank(replaceBankItem(groups,b.category,b.original,b.replacement));
+   }
+   requireInput(source.length<=500000,'Databáze je příliš velká.');
+   store.write('preference','teacher-bank',source);
+  }catch(error){requireInput(false,error.message)}
+ }
  function adminAction(store,b,now){
   const room=String(b.room||'').trim();
   let codeImport,previousVisit;
@@ -278,6 +316,8 @@ globalThis.tyden = (() => {
   if(['class','move','pupil','pupils','test-pupil','import-pupil-codes','assign','assign-article','threshold'].includes(b.action))
    requireInput(!isArchivedRoom(store,room),'Tato třída je v archivu. Nejdřív ji obnov.');
   if(b.action==='bank')store.write('bank','bank',String(b.source));
+  if(['teacher-bank-init','teacher-bank-add','teacher-bank-edit','teacher-category-order'].includes(b.action))
+   updateTeacherBank(store,b);
   if(b.action==='category-labels'){
    const saved=store.read('category-labels');
    const validKey=key=>typeof key==='string'&&key.trim()===key&&key.length>0&&key.length<=300;
@@ -488,7 +528,8 @@ globalThis.tyden = (() => {
    pupils:accounts.filter(official),testPupils,tasks:store.list('a'),results:history.filter(official),
    testResults:history.filter(row=>!official(row)),thresholds:store.list('threshold'),grades:store.list('grade').filter(official),
    trainingSettings:store.list('training'),categoryLabels:store.read('category-labels')??null,
-   articleLibrary:store.list('article'),codeImport,previousVisit};
+   articleLibrary:store.list('article'),teacherBank:store.read('teacher-bank')??null,
+   teacherCategoryOrder:store.read('teacher-category-order')??null,codeImport,previousVisit};
  }
  function studentAction(store,b,student,now){
   const code=student.code,room=student.room||'';

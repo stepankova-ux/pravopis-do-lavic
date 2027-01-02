@@ -884,12 +884,18 @@ function dashboard(){
  }
  if(activeTab==='Databáze'){
   const bank=section('Databáze úloh'),texts=section('Knihovna textů pro hledání chyb');
+  elem('p','Učitelská databáze je společná pro školní i domácí počítač. Výběr pro žáky se zveřejňuje samostatně.',bank);
   const vis=section('Společná nabídka pro volný trénink'),panel=elem('div','',vis);
   let selection=visibilityPanel(panel,model.bank);
   importUI(bank,change=>{
    groups=parseBank(readBank());
    selection=visibilityPanel(panel,model.bank,change==='preferences'?selection:undefined);
-  },publishCategoryLabel);
+  },{
+   publishLabel:publishCategoryLabel,
+   publishOrder:order=>updateSharedBank('teacher-category-order',{order,previous:schoolCategoryOrder}),
+   saveEdit:entry=>updateSharedBank('teacher-bank-edit',entry),
+   saveImport:source=>updateSharedBank('teacher-bank-add',{source}),
+  });
   hledani.libraryUI(texts,()=>model.articleLibrary||[],saveLibraryArticle);
   if(editorSearch){const editor=bank.querySelector('details');editor.open=true;const search=editor.querySelector('[type=search]');search.value=editorSearch;search.oninput();editorSearch='';const hit=editor.querySelector('.hits button');if(hit)hit.click()}
   return;

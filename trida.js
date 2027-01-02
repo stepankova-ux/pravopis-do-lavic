@@ -67,6 +67,7 @@ function remembered(value){
 function logout(){if(!teacher)remembered(null);login()}
 function login(){
  inSpelling=false;
+ schoolBankSource=schoolCategoryOrder=null;
  studentTab='Přehled';document.body.classList.remove('student-view');document.body.classList.add('login-view');
  document.body.classList.remove('teacher-view');
  activePupil='';activeTab='Přehled';classSettingsRoom=null;clear();token='';teacher=false;
@@ -215,26 +216,47 @@ function visibilityPanel(host,source,pending){
 
 async function home(action='home'){
  const currentToken=token,currentRole=teacher;
- let next=await api(action),labelError='';
+ const notices=[];
+ let next=await api(action);
  if(currentToken!==token||currentRole!==teacher)return;
  if(teacher&&next.categoryLabels===null){
   const initialize=[...readLocalCategoryLabels()];
   if(initialize.length){
-   try{next=await api('category-labels',{initialize})}
-   catch(error){labelError='Přejmenované jevy se nepodařilo zveřejnit. '+error.message}
+   try{next={...next,...await api('category-labels',{initialize}),previousVisit:next.previousVisit}}
+   catch(error){notices.push('Přejmenované jevy se nepodařilo zveřejnit. '+error.message)}
   }
+ }
+ if(currentToken!==token||currentRole!==teacher)return;
+ if(teacher&&next.teacherBank===null){
+  try{
+   const data=await api('teacher-bank-init',{source:readLocalBank(),order:readLocalCategoryOrder()});
+   next={...next,...data,previousVisit:next.previousVisit};
+  }catch(error){notices.push('Společnou databázi se nepodařilo založit. '+error.message)}
  }
  if(currentToken!==token||currentRole!==teacher)return;
  model=next;
  if(teacher&&!model.pupils)throw Error('Zadej učitelský klíč.');
  schoolCategoryLabels=Array.isArray(model.categoryLabels)?new Map(model.categoryLabels):teacher?null:new Map();
+ schoolBankSource=teacher?model.teacherBank??null:null;
+ schoolCategoryOrder=teacher?model.teacherCategoryOrder??null:[];
  if(action==='teacher-login')teacherSince=model.previousVisit??null;
  document.body.classList.remove('login-view');
  document.body.classList.toggle('teacher-view',teacher);
  document.body.classList.toggle('student-view',!teacher);
  groups=teacher?parseBank(readBank()):trainingBank(model.bank,model.trainingTopics);
  renderSignedIn();
- if(labelError)msg.textContent=labelError;
+ if(notices.length)msg.textContent=notices.join(' ');
+}
+async function updateSharedBank(action,body){
+ const currentToken=token;
+ if(schoolBankSource===null)throw Error('Společná databáze zatím není připravená. Aktualizuj server nebo obnov stránku.');
+ const next=await api(action,body);
+ if(!teacher||token!==currentToken)return;
+ if(typeof next.teacherBank!=='string')throw Error('Úprava společné databáze vyžaduje novou verzi Cloudflare Workeru.');
+ schoolBankSource=next.teacherBank;
+ schoolCategoryOrder=next.teacherCategoryOrder;
+ model.teacherBank=schoolBankSource;
+ model.teacherCategoryOrder=schoolCategoryOrder;
 }
 async function publishCategoryLabel(key,label){
  const currentToken=token;

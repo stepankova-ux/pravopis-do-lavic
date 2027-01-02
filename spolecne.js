@@ -1,5 +1,7 @@
 const bankKey='pravopis-banka-v1';
-function readBank(){
+let schoolBankSource=null,schoolCategoryOrder=null;
+function readBank(){return schoolBankSource??readLocalBank()}
+function readLocalBank(){
  const saved=localStorage.getItem(bankKey);
  let base=saved;
  if(!base){
@@ -75,12 +77,14 @@ const defaultCategoryOrder=[
 ];
 function categoryNames(bank){
  const available=new Set([...bank.map(g=>g.name),...bank.flatMap(g=>g.items.flatMap(x=>x.gapCategories))]);
- let preferred=[];
+ return [...new Set([...(schoolCategoryOrder??readLocalCategoryOrder()),...defaultCategoryOrder,...available])].filter(name=>available.has(name));
+}
+function readLocalCategoryOrder(){
  try{
   const saved=JSON.parse(localStorage.getItem(categoryOrderKey));
-  if(Array.isArray(saved))preferred=saved;
+  if(Array.isArray(saved))return saved.filter(name=>typeof name==='string'&&name.trim());
  }catch{}
- return [...new Set([...preferred,...defaultCategoryOrder,...available])].filter(name=>available.has(name));
+ return [];
 }
 function defaultCategoryLabel(name){
  return name.replace(/^Vyjmenovaná a příbuzná slova po ([BLMPSVZ])$/,'I/í a y/ý po $1');
@@ -205,19 +209,19 @@ function pick(items,n){
  if(!paths.has(n))throw Error('Přesný počet z celých spojení nelze sestavit. Změň počet nebo výběr.');
  const result=[];while(n){const step=paths.get(n);result.push(step.item);n=step.k}return result;
 }
-function editBankItem(category, original, replacement){
- const groups=parseBank(readBank());
+function replaceBankItem(groups,category,original,replacement){
  const items=groups.find(g=>g.name===category)?.items;
  const item=items?.find(x=>x.source===original);
  if(!item)throw Error('Položka se mezitím změnila. Otevři editor znovu.');
  const text=replacement.trim();
  if(!text||/[\r\n]/.test(text)||text.startsWith('@')||text.includes('___'))throw Error('Zadej jedno spojení a doplnění označ závorkami, například bl{y}štivý poklad.');
- parseBank('@Kontrola\n'+text);
+ const parsed=parseBank('@Kontrola\n'+text)[0].items[0];
  if(items.some(x=>x!==item&&x.source===text))throw Error('Stejné spojení už v této kategorii je.');
- item.source=text;
- localStorage.setItem(bankKey,serializeBank(groups));
+ item.source=parsed.source;
+ return groups;
 }
-function editorUI(host,afterSave){
+globalThis.pravopisBank={parseBank,serializeBank,newBankItems,replaceBankItem};
+function editorUI(host,afterSave,saveEdit){
  const editor=document.createElement('details');host.append(editor);
  editor.innerHTML='<summary>Upravit slovní spojení</summary><p><label>Pravopisná kategorie <select style="max-width:100%"></select></label></p><p><label>Hledat ve spojeních <input type="search" placeholder="např. poklad"></label></p><p class="count" aria-live="polite"></p><div class="hits"></div><div class="paging"><button type="button">Předchozí</button> <button type="button">Další</button></div><div class="edit" hidden><label>Znění položky <textarea rows="2" style="width:100%"></textarea></label><p>Doplňované místo vyznač závorkami, například bl{y}štivý poklad.</p><div class="gap-types"></div><button type="button">Uložit změnu</button></div><p role="status"></p>';
  const get=s=>editor.querySelector(s),category=get('select'),search=get('input'),hits=get('.hits'),form=get('.edit'),line=get('textarea'),status=get('[role=status]');
@@ -256,22 +260,26 @@ function editorUI(host,afterSave){
  }
  category.onchange=search.oninput=()=>{page=0;render()};
  prev.onclick=()=>{page--;render()};next.onclick=()=>{page++;render()};
- form.querySelector('button').onclick=()=>{try{
+ const save=form.querySelector('button');
+ save.onclick=async()=>{if(!selected)return;save.disabled=true;try{
+  const entry=selected;
   const labels=[...types.querySelectorAll('select')];let index=0;
   const source=line.value.trim().replace(/\{([^{}]+)\}/g,(marked,answer)=>{
-   const name=labels[index++].value;return name===selected.category?marked:'{'+answer+'|'+name+'}';
+   const name=labels[index++].value;return name===entry.category?marked:'{'+answer+'|'+name+'}';
   });
-  editBankItem(selected.category,selected.source,source);Object.assign(selected,decodeItem(source,selected.category));
+  if(saveEdit)await saveEdit({category:entry.category,original:entry.source,replacement:source});
+  else localStorage.setItem(bankKey,serializeBank(replaceBankItem(parseBank(readBank()),entry.category,entry.source,source)));
+  Object.assign(entry,decodeItem(source,entry.category));
   page=0;render();afterSave();status.textContent='Změna uložena.';
- }catch(e){status.textContent=e.message}};
+ }catch(e){status.textContent=e.message}finally{save.disabled=false}};
  render();
 }
 
-function categoryOrderUI(host,afterSave,publishLabel){
+function categoryOrderUI(host,afterSave,publishLabel,publishOrder){
  const details=document.createElement('details');host.append(details);
  details.innerHTML='<summary>Pořadí a názvy pravopisných jevů</summary><p>Vyber jev a uprav jeho pořadí nebo zobrazovaný název. Nastavení se uloží v tomto prohlížeči.</p><select size="7" aria-label="Pořadí jevů" style="display:block;max-width:100%;margin-bottom:8px"></select><p><button type="button" class="up">Posunout výš</button> <button type="button" class="down">Posunout níž</button> <button type="button" class="reset">Obnovit výchozí pořadí</button></p><p><label>Zobrazovaný název <input type="text" maxlength="80"></label> <button type="button" class="rename">Uložit název</button> <button type="button" class="restore-name">Obnovit výchozí název</button></p><p role="status"></p>';
  const select=details.querySelector('select'),nameInput=details.querySelector('input'),status=details.querySelector('[role=status]');
- if(publishLabel)details.querySelector('p').textContent='Pořadí se ukládá v tomto prohlížeči. Zobrazované názvy jsou společné pro učitele i žáky.';
+ if(publishOrder)details.querySelector('p').textContent='Pořadí je společné pro učitelský přehled na všech počítačích. Zobrazované názvy uvidí i žáci.';
  const [up,down,reset,rename,restoreName]=details.querySelectorAll('button');
  let saving=false;
  function updateSelection(){
@@ -287,19 +295,24 @@ function categoryOrderUI(host,afterSave,publishLabel){
   if(select.selectedIndex<0&&select.options.length)select.selectedIndex=0;
   updateSelection();
  }
+ async function saveOrder(order,notice){
+  if(saving)return;
+  saving=true;up.disabled=down.disabled=reset.disabled=true;
+  try{
+   if(publishOrder)await publishOrder(order);
+   else localStorage.setItem(categoryOrderKey,JSON.stringify(order));
+   afterSave();status.textContent=notice;
+  }catch(error){status.textContent=error.message}
+  finally{saving=false;reset.disabled=false;refresh()}
+ }
  function move(offset){
   const order=[...select.options].map(option=>option.value),index=select.selectedIndex,target=index+offset;
   if(index<0||target<0||target>=order.length)return;
   [order[index],order[target]]=[order[target],order[index]];
-  localStorage.setItem(categoryOrderKey,JSON.stringify(order));
-  refresh();afterSave();status.textContent='Pořadí uloženo.';
-  if(document.activeElement?.disabled)select.focus();
+  return saveOrder(order,'Pořadí uloženo.');
  }
  select.onchange=updateSelection;up.onclick=()=>move(-1);down.onclick=()=>move(1);
- reset.onclick=()=>{
-  localStorage.removeItem(categoryOrderKey);
-  refresh();afterSave();status.textContent='Výchozí pořadí obnoveno.';
- };
+ reset.onclick=()=>saveOrder([],'Výchozí pořadí obnoveno.');
  async function saveLabel(label){
   if(select.selectedIndex<0||saving)return;
   const name=select.value,value=label===defaultCategoryLabel(name)?null:label;
@@ -331,16 +344,16 @@ function categoryOrderUI(host,afterSave,publishLabel){
  refresh();return refresh;
 }
 
-function importUI(host,afterSave,publishLabel){
+function importUI(host,afterSave,{publishLabel,publishOrder,saveEdit,saveImport}={}){
  const editorHost=document.createElement('div');host.append(editorHost);
  function refreshEditor(){
   const wasOpen=editorHost.querySelector('details')?.open;
   editorHost.replaceChildren();
-  editorUI(editorHost,afterSave);
+  editorUI(editorHost,afterSave,saveEdit);
   editorHost.querySelector('details').open=Boolean(wasOpen);
  }
  refreshEditor();
- const refreshOrder=categoryOrderUI(host,()=>{refreshEditor();afterSave('preferences')},publishLabel);
+ const refreshOrder=categoryOrderUI(host,()=>{refreshEditor();afterSave('preferences')},publishLabel,publishOrder);
  const details=document.createElement('details');host.append(details);
  details.innerHTML='<summary>Import a export úloh</summary><p>Vlož spojení oddělená čárkou nebo řádky. Každé ___ nahraď řešením ve složených závorkách, například ml{í}t. Soubor TXT může obsahovat více kategorií označených @.</p><label>Kategorie <input class="category" value="Vlastní spojení"></label><p><input type="file" accept=".txt"></p><textarea rows="5" aria-label="Text importu"></textarea><p><button class="bundled">Načíst schválené sady</button> <button class="prepare">Připravit náhled</button> <button class="save" disabled>Přidat do databáze</button> <button class="export">Export databáze TXT</button></p><div class="import-status" role="status"></div><details class="import-preview" hidden><summary>Zobrazit spojení k přidání</summary><pre style="white-space:pre-wrap;max-height:24rem;overflow:auto"></pre></details>';
  const get=s=>details.querySelector(s), area=get('textarea'),preview=get('pre'),save=get('.save');let pending='';
@@ -368,12 +381,13 @@ function importUI(host,afterSave,publishLabel){
  }
  get('.prepare').onclick=prepare;
  get('.bundled').onclick=()=>{area.value=approvedBank;prepare()};
- save.onclick=()=>{try{
+ save.onclick=async()=>{save.disabled=true;try{
   if(!pending)return;
   const base=readBank(),additions=newBankItems(parseBank(base),parseBank(pending));
-  if(additions.length)localStorage.setItem(bankKey,serializeBank(parseBank(base+'\n'+serializeBank(additions))));
+  if(saveImport)await saveImport(pending);
+  else if(additions.length)localStorage.setItem(bankKey,serializeBank(parseBank(base+'\n'+serializeBank(additions))));
   reset();refreshEditor();refreshOrder();afterSave();
   status.textContent=additions.length?'Spojení byla přidána do databáze.':'Všechna tato spojení už jsou v databázi.';
- }catch(e){status.textContent=e.message}};
+ }catch(e){status.textContent=e.message}finally{save.disabled=!pending}};
  get('.export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([readBank()],{type:'text/plain;charset=utf-8'}));a.download='Pravopis-banka.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 }
