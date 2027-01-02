@@ -250,7 +250,7 @@ function openSpelling(tab='Přehled'){
 function renderSignedIn(){
  if(inSpelling&&!teacher){studentHome();return}
  clear();
- btn('Odhlásit se',logout,view).className=teacher?'':'student-logout';
+ btn('Odhlásit se',logout,view).className=teacher?'teacher-logout':'student-logout';
  if(inSpelling){dashboard();return}
  const awards=earnedBadges(teacher?model.results:(model.history||[]));
  const menu=section('Hlavní menu');menu.className='module-menu';

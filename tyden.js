@@ -275,7 +275,7 @@ globalThis.tyden = (() => {
    store.write('login','login:'+loginCode,pupil.code);
    store.write('p','p:'+pupil.code,{...pupil,loginCode});
   }
-  if(['class','move','pupil','pupils','import-pupil-codes','assign','assign-article','threshold'].includes(b.action))
+  if(['class','move','pupil','pupils','test-pupil','import-pupil-codes','assign','assign-article','threshold'].includes(b.action))
    requireInput(!isArchivedRoom(store,room),'Tato třída je v archivu. Nejdřív ji obnov.');
   if(b.action==='bank')store.write('bank','bank',String(b.source));
   if(b.action==='training-topics'){
@@ -299,12 +299,21 @@ globalThis.tyden = (() => {
   }
   if(b.action==='move'){
    const pupil=store.read('p:'+b.code);requireInput(pupil,'Neznámý žák.');
+   requireInput(!pupil.test,'Testovací žák patří ke své třídě.');
    requireInput(!pupil.archived&&!isArchivedRoom(store,pupil.room||''),'Nejdřív obnov žáka nebo jeho třídu z archivu.');
    store.write('p','p:'+b.code,{...pupil,room});
   }
   if(b.action==='resolve'){
    const report=store.read('h:'+b.id);
    if(report)store.write('h','h:'+b.id,{...report,resolved:true});
+  }
+  if(b.action==='test-pupil'){
+   requireInput(knownRooms(store).has(room),'Vyber dostupnou třídu.');
+   const existing=store.list('p').find(pupil=>pupil.test&&(pupil.room||'')===room);
+   if(!existing){
+    const code=unusedLoginCode(store);
+    store.write('p','p:'+code,{code,name:'Testovací žák',room,test:true});
+   }
   }
   if(b.action==='pupil'||b.action==='pupils'){
    const entries=b.action==='pupils'?b.pupils:[b];
@@ -365,7 +374,7 @@ globalThis.tyden = (() => {
     task.weekly=true;task.limit=limit;
     task.pool=compatible(assertRows(b.pool),rows);
     requireInput(poolSize(task.pool,rows)>=1,'V balíčku není dost různých spojení.');
-    task.roster=store.list('p').filter(p=>(p.room||'')===room&&!p.archived).map(p=>p.code);
+    task.roster=store.list('p').filter(p=>(p.room||'')===room&&!p.archived&&!p.test).map(p=>p.code);
     task.combined=Boolean(b.combined);task.precise=Boolean(b.precise);task.template=Boolean(b.template);
    }
    else if(b.pool)task.pool=compatible(assertRows(b.pool),rows);
@@ -395,7 +404,7 @@ globalThis.tyden = (() => {
        active.late=true;
        complete(store,state,task,now,'deadline');
       }else{
-       if(!active.late&&!task.roster.includes(state.code))task.roster.push(state.code);
+       if(!active.late&&!task.roster.includes(state.code)&&!store.read('p:'+state.code)?.test)task.roster.push(state.code);
        saveState(store,state);
       }
      }
@@ -431,6 +440,7 @@ globalThis.tyden = (() => {
   if(b.action==='record-grade'){
    const pupil=store.read('p:'+b.code);
    requireInput(pupil,'Neznámý žák.');
+   requireInput(!pupil.test,'Testovací žák se do klasifikace nezapočítává.');
    const id='grade:'+b.id;
    if(!store.read(id)){
     const threshold=store.read('threshold:'+room)?.amount||0;
@@ -440,8 +450,14 @@ globalThis.tyden = (() => {
     store.write('grade',id,{room,code:pupil.code,date:now,tasks:available.pending.slice(0,threshold).map(row=>row.task)});
    }
   }
+  const accounts=store.list('p'),testPupils=accounts.filter(pupil=>pupil.test);
+  const testCodes=new Set(testPupils.map(pupil=>pupil.code)),history=historyFor(store);
+  const official=row=>!testCodes.has(row.code);
   return {now,classes:store.list('c'),archivedRooms:store.list('room-status').filter(item=>item.archived).map(item=>item.room),
-   reports:store.list('h'),words:store.list('word'),bank:store.read('bank')||'',pupils:store.list('p'),tasks:store.list('a'),results:historyFor(store),thresholds:store.list('threshold'),grades:store.list('grade'),trainingSettings:store.list('training'),codeImport,previousVisit};
+   reports:store.list('h').filter(official),words:store.list('word').filter(official),bank:store.read('bank')||'',
+   pupils:accounts.filter(official),testPupils,tasks:store.list('a'),results:history.filter(official),
+   testResults:history.filter(row=>!official(row)),thresholds:store.list('threshold'),grades:store.list('grade').filter(official),
+   trainingSettings:store.list('training'),codeImport,previousVisit};
  }
  function studentAction(store,b,student,now){
   const code=student.code,room=student.room||'';
@@ -515,7 +531,7 @@ globalThis.tyden = (() => {
      const {rows,seen}=variant(task,state.seen);
      state.seen=seen;state.active={id:codeId(),task:task.id,rows,answers:Array(count(rows)).fill(null),
       startedAt:now,timerEndsAt,timed:Boolean(task.limit),...timing};
-     if(!timing.late&&!task.roster.includes(code)){task.roster.push(code);store.write('a','a:'+task.id,task)}
+     if(!student.test&&!timing.late&&!task.roster.includes(code)){task.roster.push(code);store.write('a','a:'+task.id,task)}
      saveState(store,state);
     }
     return {attempt:publicAttempt(state.active,now)};

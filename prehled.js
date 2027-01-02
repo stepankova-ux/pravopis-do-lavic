@@ -322,7 +322,9 @@ const pupilCardId=code=>'pupil-card-'+code;
 function openPupilCard(code){
  const card=document.getElementById(pupilCardId(code));
  if(!card)return false;
- card.parentElement.open=true;card.open=true;card.querySelector('summary').focus();
+ const entry=card.parentElement.closest('details');
+ if(entry)entry.open=true;
+ card.open=true;card.querySelector('summary').focus();
  return true;
 }
 function printPupilCard(card,qr){
@@ -375,8 +377,10 @@ function pupilCard(host,pupil,room){
 }
 function previewClass(room){
  clear();
- btn('Zpět do nastavení třídy',()=>showClassSettings(room),view);
+ const back=elem('div','',view);back.className='task-back';
+ btn('Zpět do nastavení třídy',()=>showClassSettings(room),back);
  const tasks=section('Náhled pro žáka · '+roomLabel(room));
+ const heading=tasks.querySelector('h2');heading.tabIndex=-1;heading.focus();
  const available=model.tasks.filter(task=>!task.cancelled&&(task.room||'')===room);
  if(!available.length)elem('p','Třída teď nemá zadaný úkol.',tasks);
  for(const task of available){
@@ -395,12 +399,35 @@ function previewClass(room){
   btn('Otevřít společnou nabídku v Databázi',()=>{activeTab='Databáze';return home()},training);
  }
 }
+function testPupilPanel(room){
+ const panel=section('Testovací žák');
+ const pupil=(model.testPupils||[]).find(account=>(account.room||'')===room);
+ elem('p','Vyzkoušíš si skutečné úkoly i trénink této třídy. Výsledky a odznaky se ukládají do testovacího účtu mimo statistiky třídy.',panel);
+ if(!pupil){
+  btn('Vytvořit testovacího žáka',async()=>{
+   const next=await api('test-pupil',{room});
+   const created=next.testPupils?.find(account=>(account.room||'')===room);
+   if(!created)throw Error('Testovací žák vyžaduje novou verzi Cloudflare Workeru.');
+   if(!panel.isConnected)return;
+   await home();
+   openPupilCard(created.code);
+  },panel);
+  return;
+ }
+ pupilCard(panel,pupil,room);
+ const attempts=(model.testResults||[]).filter(result=>result.code===pupil.code);
+ if(attempts.length){
+  const history=elem('details','',panel);elem('summary','Testovací výsledky ('+attempts.length+')',history);
+  for(const entry of attempts.slice().reverse())detail(history,entry.title,entry);
+ }
+}
 function classAdministration(pupils,rooms,removed){
  const top=section(roomLabel(activeRoom));top.className='teacher-head class-settings-head';top.querySelector('h2').tabIndex=-1;
  const roomName=activeRoom;
  elem('p',pupilCountLabel(pupils.length),top);
  btn('Všechny třídy',()=>showClassSettings(null),top).className='teacher-head-link';
  btn('Náhled pro žáka',()=>previewClass(roomName),top).className='teacher-head-link';
+ testPupilPanel(roomName);
  classBadges(pupils);
  trainingSettings(rooms,activeRoom);
  const bonus=section('Odznaky a klasifikace');
